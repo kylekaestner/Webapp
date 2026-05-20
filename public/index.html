@@ -403,21 +403,21 @@
 
         </div><!-- end scrollable area -->
 
-        <div class="shrink-0 p-4 border-t border-zinc-800 bg-black/20 space-y-3">
-            <div class="space-y-2">
-                <label class="text-[10px] font-black text-zinc-600 uppercase px-2 block">Upload For</label>
-                <select id="upload-pilot-select" onchange="updateUploadSyncButtons(this.value)" class="w-full p-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-bold text-zinc-100 hover:border-blue-500 transition">
-                    <option value="kyle">Kyle Kaestner</option>
-                    <option value="adam">Adam Burke</option>
-                    <option value="sam">Sam Byrne</option>
-                    <option value="logan">Logan Hine</option>
-                    <option value="drew">Drew Sinelli</option>
+        <div class="shrink-0 px-3 py-2.5 border-t border-zinc-800 bg-black/20 space-y-1.5">
+            <div id="sidebar-upload-pilot-row" class="space-y-1 hidden">
+                <label class="text-[9px] font-black text-zinc-600 uppercase px-1 block">Upload For</label>
+                <select id="upload-pilot-select" onchange="updateUploadSyncButtons(this.value)" class="w-full px-2 py-1.5 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-bold text-zinc-100 hover:border-blue-500 transition">
+                    <option value="kyle">Kyle</option>
+                    <option value="adam">Adam</option>
+                    <option value="sam">Sam</option>
+                    <option value="logan">Logan</option>
+                    <option value="drew">Drew</option>
                 </select>
             </div>
             <input type="file" id="file-input" class="hidden" onchange="handleUpload(this)">
-            <button onclick="triggerUpload('upload-pilot-select','file-input')" class="w-full py-3 border border-zinc-800 hover:border-blue-500 text-zinc-500 hover:text-blue-400 rounded-xl transition text-[10px] font-black uppercase text-center">Upload Schedule</button>
-            <button id="btn-sync-schedaero" onclick="openSchedaeroSync()" class="w-full py-3 border border-zinc-800 hover:border-purple-500 text-zinc-600 hover:text-purple-400 rounded-xl transition text-[10px] font-black uppercase text-center">⟳ Sync Schedaero</button>
-            <button id="btn-sync-drew-ics" onclick="openDrewICSSync()" class="hidden w-full py-3 border border-zinc-800 hover:border-teal-500 text-zinc-600 hover:text-teal-400 rounded-xl transition text-[10px] font-black uppercase text-center">⟳ Sync Schedule</button>
+            <button id="btn-upload-file" onclick="document.getElementById('file-input').accept='.ics,.csv';document.getElementById('file-input').click()" class="hidden w-full py-2 border border-zinc-800 hover:border-blue-500 text-zinc-500 hover:text-blue-400 rounded-lg transition text-[10px] font-black uppercase">Upload Schedule</button>
+            <button id="btn-sync-schedaero" onclick="openSchedaeroSync()" class="hidden w-full py-2 border border-zinc-800 hover:border-purple-500 text-zinc-600 hover:text-purple-400 rounded-lg transition text-[10px] font-black uppercase">⟳ Sync Schedule</button>
+            <button id="btn-sync-drew-ics" onclick="openDrewICSSync()" class="hidden w-full py-2 border border-zinc-800 hover:border-teal-500 text-zinc-600 hover:text-teal-400 rounded-lg transition text-[10px] font-black uppercase">⟳ Sync Schedule</button>
         </div>
     </div>
 
@@ -598,9 +598,9 @@
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="9" cy="12" r="6.5"/><circle cx="15" cy="12" r="6.5"/></svg>
                 <span class="text-[8px] font-black uppercase tracking-wide leading-none">Overlap</span>
             </button>
-            <button onclick="const p=currentPilot||'kyle';document.getElementById('mobile-upload-pilot-select').value=p;updateUploadSyncButtons(p);document.getElementById('mobile-upload-sheet').classList.remove('hidden')" class="mbtn flex-1 flex flex-col items-center justify-center gap-1 text-zinc-500 h-[50px]">
+            <button onclick="openMobileUpload()" class="mbtn flex-1 flex flex-col items-center justify-center gap-1 text-zinc-500 h-[50px]">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <span class="text-[8px] font-black uppercase tracking-wide leading-none">Upload</span>
+                <span id="mbtn-upload-label" class="text-[8px] font-black uppercase tracking-wide leading-none">Upload</span>
             </button>
         </nav>
     </div>
@@ -1012,9 +1012,9 @@
         <div class="relative w-full bg-zinc-900 border-t border-zinc-700 rounded-t-2xl p-6 space-y-4">
             <div class="w-10 h-1 bg-zinc-600 rounded-full mx-auto mb-2"></div>
             <h3 class="text-sm font-black uppercase tracking-widest text-zinc-400 text-center">Upload Schedule</h3>
-            <div class="space-y-2">
+            <div id="mobile-upload-pilot-row" class="space-y-2">
                 <label class="text-[10px] font-black text-zinc-500 uppercase block">Upload For</label>
-                <select id="mobile-upload-pilot-select" onchange="updateUploadSyncButtons(this.value)" class="w-full p-3 rounded-xl border border-zinc-700 bg-zinc-800 text-sm font-bold text-zinc-100">
+                <select id="mobile-upload-pilot-select" class="w-full p-3 rounded-xl border border-zinc-700 bg-zinc-800 text-sm font-bold text-zinc-100">
                     <option value="kyle">Kyle Kaestner</option>
                     <option value="adam">Adam Burke</option>
                     <option value="sam">Sam Byrne</option>
@@ -1024,8 +1024,6 @@
             </div>
             <input type="file" id="mobile-file-input" class="hidden" onchange="handleMobileUpload(this)">
             <button onclick="triggerUpload('mobile-upload-pilot-select','mobile-file-input')" class="w-full py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black uppercase text-sm tracking-wide transition">Choose File</button>
-            <button id="mobile-sync-schedaero-btn" onclick="document.getElementById('mobile-upload-sheet').classList.add('hidden');quickSyncSchedaero()" class="w-full py-3 border border-purple-800 text-purple-400 rounded-xl font-black uppercase text-xs tracking-wide">⟳ Sync Schedaero (Kyle)</button>
-            <button id="mobile-sync-drew-ics-btn" onclick="document.getElementById('mobile-upload-sheet').classList.add('hidden');openDrewICSSync()" class="hidden w-full py-3 border border-teal-800 text-teal-400 rounded-xl font-black uppercase text-xs tracking-wide">⟳ Sync Schedule (Drew)</button>
             <button onclick="document.getElementById('mobile-upload-sheet').classList.add('hidden')" class="w-full py-3 border border-zinc-700 text-zinc-400 rounded-xl font-black uppercase text-xs tracking-wide">Cancel</button>
         </div>
     </div>
@@ -1573,6 +1571,7 @@
             if (cvSection) cvSection.classList.toggle('hidden', !myPilot);
 
             _buildCrewVisibilityUI();
+            _applyUploadUI();
         }
 
         function _buildCrewVisibilityUI() {
@@ -4363,7 +4362,7 @@
             
             const file = input.files[0];
             // Get selected pilot from dropdown
-            const uploadPilot = document.getElementById('upload-pilot-select').value;
+            const uploadPilot = myPilot || document.getElementById('upload-pilot-select')?.value || 'kyle';
             
             console.log(`Uploading ${file.name} for pilot ${uploadPilot}...`);
             
@@ -4744,7 +4743,7 @@ let _blockUserEdited = false;
         async function handleMobileUpload(input) {
             if (!input.files[0]) return;
             const file = input.files[0];
-            const uploadPilot = document.getElementById('mobile-upload-pilot-select').value;
+            const uploadPilot = myPilot || document.getElementById('mobile-upload-pilot-select')?.value || 'kyle';
             document.getElementById('mobile-upload-sheet').classList.add('hidden');
             const result = await uploadPilotSchedule(uploadPilot, file);
             if (result && result.success) {
@@ -4895,10 +4894,53 @@ let _blockUserEdited = false;
         function updateUploadSyncButtons(pilot) {
             const isKyle = pilot === 'kyle';
             const isDrew = pilot === 'drew';
+            document.getElementById('btn-upload-file')?.classList.toggle('hidden', isKyle || isDrew);
             document.getElementById('btn-sync-schedaero')?.classList.toggle('hidden', !isKyle);
             document.getElementById('btn-sync-drew-ics')?.classList.toggle('hidden', !isDrew);
-            document.getElementById('mobile-sync-schedaero-btn')?.classList.toggle('hidden', !isKyle);
-            document.getElementById('mobile-sync-drew-ics-btn')?.classList.toggle('hidden', !isDrew);
+        }
+
+        function _applyUploadUI() {
+            const pilotRow = document.getElementById('sidebar-upload-pilot-row');
+            if (!pilotRow) return;
+            if (!myPilot) {
+                pilotRow.classList.remove('hidden');
+                updateUploadSyncButtons(document.getElementById('upload-pilot-select')?.value || 'kyle');
+            } else if (myPilot === 'kyle') {
+                pilotRow.classList.add('hidden');
+                document.getElementById('btn-upload-file')?.classList.add('hidden');
+                document.getElementById('btn-sync-schedaero')?.classList.remove('hidden');
+                document.getElementById('btn-sync-drew-ics')?.classList.add('hidden');
+            } else if (myPilot === 'drew') {
+                pilotRow.classList.add('hidden');
+                document.getElementById('btn-upload-file')?.classList.add('hidden');
+                document.getElementById('btn-sync-schedaero')?.classList.add('hidden');
+                document.getElementById('btn-sync-drew-ics')?.classList.remove('hidden');
+            } else {
+                pilotRow.classList.add('hidden');
+                document.getElementById('btn-upload-file')?.classList.remove('hidden');
+                document.getElementById('btn-sync-schedaero')?.classList.add('hidden');
+                document.getElementById('btn-sync-drew-ics')?.classList.add('hidden');
+            }
+
+            // Mobile upload button label
+            const lbl = document.getElementById('mbtn-upload-label');
+            if (lbl) lbl.textContent = (myPilot === 'kyle' || myPilot === 'drew') ? 'Sync' : 'Upload';
+        }
+
+        function openMobileUpload() {
+            if (myPilot === 'kyle') { quickSyncSchedaero(); return; }
+            if (myPilot === 'drew') { openDrewICSSync(); return; }
+            // Adam/Sam/Logan or admin: open the sheet
+            const pilotRow = document.getElementById('mobile-upload-pilot-row');
+            const sel = document.getElementById('mobile-upload-pilot-select');
+            if (myPilot) {
+                pilotRow?.classList.add('hidden');
+                if (sel) sel.value = myPilot;
+            } else {
+                pilotRow?.classList.remove('hidden');
+                if (sel) sel.value = currentPilot || 'kyle';
+            }
+            document.getElementById('mobile-upload-sheet').classList.remove('hidden');
         }
 
         // ── Drew ICS Sync ─────────────────────────────────────────────────
@@ -5037,7 +5079,6 @@ let _blockUserEdited = false;
                                || myPilot
                                || (VALID_PILOTS.includes(localStorage.getItem('lastPilot')) ? localStorage.getItem('lastPilot') : null)
                                || 'kyle';
-            updateUploadSyncButtons(defaultPilot);
             loadPilot(defaultPilot);
         });
     </script>
