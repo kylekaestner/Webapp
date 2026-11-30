@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CrewSync FRAT Autofill
 // @namespace    https://crewsync.spiritjets.com/
-// @version      3.13
+// @version      3.14
 // @description  Prefills Date, Origin, Dest, Trip ID, PIC, SIC, Aircraft, TSA + risk questions from schedule, weather and airport data
 // @author       Kyle Kaestner
 // @match        https://prismsms.argus.aero/*
@@ -28,10 +28,15 @@
   const SIC_NAME    = 'Kaestner';
   const COMPANY_CAL = 'https://schedaero.avinode.com/mvc/api/calendars/main/5678';
 
+  // Captains (initials -> name), copied from the crew calendar's crew list; refresh it from there when
+  // someone upgrades or joins. First names tell same-surname people apart (Tyler vs Travis Johnson,
+  // Bradley vs Amber Mueller); surname-only entries are the ones Schedaero gives no first name for.
   const CREW_NAMES = {
-    HSB: 'Hans Brosbol',   TJB: 'Thomas Bressie', MEV: 'Martin Valla',
-    JAL: 'Lonnie Legner',  AJB: 'Aleks Biteman',  TAJ: 'Tyler Johnson',
-    LWK: 'Luke Knudsvig',  GWM: 'Greg Medsker', BCM: 'Bradley Mueller'
+    AJB: 'Aleks Biteman',  BCM: 'Bradley Mueller', GWM: 'Greg Medsker',   HSB: 'Hans Brosbol',
+    JAL: 'Lonnie Legner',  LWK: 'Luke Knudsvig',   MEV: 'Martin Valla',   RKW: 'Ryan Walker',
+    TAJ: 'Tyler Johnson',  TJB: 'Thomas Bressie',
+    CWF: 'Charlie Ford',   IPM: 'Ian McAlister',   WVM: 'Waylon Mays',    GLC: 'Collins',
+    JSS: 'Saunders',       RDA: 'Albers',          MDS: 'Swoboda',        TMM: 'Mahaney'
   };
 
   // IANA timezone for common airports; unknown ones fall back to lon-based estimate
@@ -370,11 +375,14 @@
               scan(data);
             } catch (_) {}
 
+            // A day with a crew swap lists both crews per seat ("HSB,MEV/KDK,CJE"): the captain is the one in
+            // the same position as KDK in the FO list (or the first captain if the lists don't line up).
             for (const crew of allBL) {
-              const parts = crew.split('/');
-              const captInit = parts[0].trim().toUpperCase();
-              const sicInit  = (parts[1] || '').trim().toUpperCase();
-              if (sicInit === 'KDK' && captInit.length >= 2) {
+              const seat = s => (s || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+              const parts = crew.split('/'), caps = seat(parts[0]), fos = seat(parts[1]);
+              const k = fos.indexOf('KDK');
+              if (k >= 0 && caps.length) {
+                const captInit = caps[caps.length === fos.length ? k : 0];
                 captain = CREW_NAMES[captInit] || null;
                 console.log(`[CrewSync FRAT] Captain: ${captInit} = ${captain || '(unknown)'} | PaxActual: ${paxActual}`);
                 break;
