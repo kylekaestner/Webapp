@@ -2287,13 +2287,56 @@ function requireCanViewPilot(req, res, next) {
     });
 }
 
-// Settings hold other services' keys and pilots' calendar URLs, so they're admin only.
-// schedaero-creds is left open for now, at Kyle's request: the sync form reads and saves it with no
-// token. Closing it means sending a token from that form.
+// Text people type that other people's pages show (names, role, airports). Cleaned when it's saved, so
+// no page can be handed HTML through it: escaping every place a name is shown is easy to miss once.
+// Apostrophes stay (O'Brien); the pages that put a name inside a quoted attribute escape it too.
+const cleanText = (v, max = 60) => String(v ?? '').replace(/\s+/g, ' ').replace(/[<>"`&\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+const cleanAirport = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+const escHtml = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+// Settings hold other services' keys and pilots' calendar URLs, so they're admin only. The Schedaero
+// session isn't a setting any more: it lives in .env (see getSchedaeroCreds) behind requireKyle.
 function requireSettingsAccess(req, res, next) {
-    if (req.params.key === 'schedaero-creds') return next();
     requireAdmin(req, res, next);
 }
+
+// Kyle (or admin) only: the Schedaero routes act on Kyle's company login. Token from the query string
+// or the JSON body.
+function requireKyle(req, res, next) {
+    _resolvePilotToken(req.query.token || req.body?.token, getDB(), (status, msg, callerKey) => {
+        if (status) return res.status(status).json({ error: msg });
+        if (callerKey !== 'kyle' && callerKey !== 'admin') return res.status(403).json({ error: 'Kyle only' });
+        next();
+    });
+}
+
+// Kyle's Schedaero session lives in the droplet's .env (SCHEDAERO_*), not the database, so a copy of
+// dispatch.db never carries it. The sync form saves a fresh cookie here, which updates process.env and
+// rewrites those lines of .env. The crew calendar's fetch.js reads the same variables (it inherits this
+// process's environment).
+const SCHEDAERO_ENV = { url: 'SCHEDAERO_URL', apiToken: 'SCHEDAERO_API_TOKEN', cookie: 'SCHEDAERO_COOKIE', monthsBack: 'SCHEDAERO_MONTHS_BACK', monthsAhead: 'SCHEDAERO_MONTHS_AHEAD' };
+function getSchedaeroCreds() {
+    const c = {};
+    for (const [k, env] of Object.entries(SCHEDAERO_ENV)) if (process.env[env]) c[k] = process.env[env];
+    return c;
+}
+function saveSchedaeroCreds(creds) {
+    const envPath = path.join(__dirname, '.env');
+    let text = '';
+    try { text = fs.readFileSync(envPath, 'utf8'); } catch (_) {}
+    for (const [k, env] of Object.entries(SCHEDAERO_ENV)) {
+        if (creds[k] == null || creds[k] === '') continue;
+        const v = String(creds[k]).trim();
+        if (/[\r\n']/.test(v)) throw new Error(`${k} has a character .env can't hold`);
+        process.env[env] = v;
+        const line = `${env}='${v}'`, re = new RegExp(`^${env}=.*$`, 'm');
+        text = re.test(text) ? text.replace(re, () => line) : text.replace(/\n?$/, '\n') + line + '\n';
+    }
+    const tmp = envPath + '.tmp';
+    fs.writeFileSync(tmp, text, { mode: 0o600 });
+    fs.renameSync(tmp, envPath);
+}
+const isSchedaeroUrl = u => { try { const h = new URL(u).hostname; return h === 'avinode.com' || h.endsWith('.avinode.com'); } catch (_) { return false; } };
 
 function _canViewPilot(db, viewerKey, viewerRole, targetKey, cb) {
     if (viewerKey === 'admin' || viewerKey === targetKey) return cb(true);
@@ -3254,18 +3297,18 @@ app.put('/api/pilots/:pilotKey', (req, res) => {
         if (status) return res.status(status).json({ error: msg });
         const isAdmin = callerKey === 'admin';
         if (!isAdmin && callerKey !== pilotKey) return res.status(403).json({ error: 'Not authorized to edit this pilot' });
-        if (!name) return res.status(400).json({ error: 'name required' });
-        const newBase = (base || '').toUpperCase().trim();
+        if (!cleanText(name)) return res.status(400).json({ error: 'name required' });
+        const newBase = cleanAirport(base);
 
         function applyUpdate() {
             const sql = isAdmin
                 ? `UPDATE pilots SET name=?, base=?, home_airport=?, role=?, parser_type=?, airline_code=? WHERE pilot_key=?`
                 : `UPDATE pilots SET name=?, base=?, home_airport=?, parser_type=?, airline_code=? WHERE pilot_key=?`;
             const params = isAdmin
-                ? [name.trim(), newBase, (homeAirport || '').toUpperCase().trim(),
-                   (role || '').trim(), (parserType || 'other').trim(), (airlineCode || '').toUpperCase().trim(), pilotKey]
-                : [name.trim(), newBase, (homeAirport || '').toUpperCase().trim(),
-                   (parserType || 'other').trim(), (airlineCode || '').toUpperCase().trim(), pilotKey];
+                ? [cleanText(name), newBase, cleanAirport(homeAirport),
+                   cleanText(role, 40), (parserType || 'other').trim(), cleanText(airlineCode, 8).toUpperCase(), pilotKey]
+                : [cleanText(name), newBase, cleanAirport(homeAirport),
+                   (parserType || 'other').trim(), cleanText(airlineCode, 8).toUpperCase(), pilotKey];
             db.run(sql, params, function(err) {
                 if (err) return res.status(500).json({ error: err.message });
                 if (this.changes === 0) return res.status(404).json({ error: 'Pilot not found' });
@@ -3933,11 +3976,12 @@ function importSchedaeroEvents(db, pilotId, events, month, year) {
 }
 
 // Schedaero sync — fetch one month using credentials from request body
-app.post('/api/pilots/kyle/sync-schedaero', async (req, res) => {
+app.post('/api/pilots/kyle/sync-schedaero', requireKyle, async (req, res) => {
     const { cookie, schedaeroUrl, apiToken, month, year } = req.body;
     if (!cookie || !schedaeroUrl || !apiToken) {
         return res.status(400).json({ error: 'cookie, schedaeroUrl, and apiToken are required' });
     }
+    if (!isSchedaeroUrl(schedaeroUrl)) return res.status(400).json({ error: 'Not a Schedaero URL' });
     const targetMonth = parseInt(month) || (new Date().getMonth() + 1);
     const targetYear  = parseInt(year)  || new Date().getFullYear();
     let events;
@@ -3960,11 +4004,10 @@ app.post('/api/pilots/kyle/sync-schedaero', async (req, res) => {
 });
 
 // Quick sync — uses saved server-side credentials, no body needed (for mobile)
-app.post('/api/pilots/kyle/quick-sync-schedaero', async (req, res) => {
+app.post('/api/pilots/kyle/quick-sync-schedaero', requireKyle, async (req, res) => {
     const db = getDB();
-    db.get(`SELECT value FROM settings WHERE key='schedaero-creds'`, async (err, row) => {
-        if (err || !row) return res.status(400).json({ error: 'No credentials saved. Use the full sync form first to save your credentials.' });
-        const creds = JSON.parse(row.value);
+    {
+        const creds = getSchedaeroCreds();
         if (!creds.cookie || !creds.url || !creds.apiToken) {
             return res.status(400).json({ error: 'Incomplete saved credentials.' });
         }
@@ -3989,20 +4032,18 @@ app.post('/api/pilots/kyle/quick-sync-schedaero', async (req, res) => {
             }
             res.json({ success: true, segmentsAdded: totalAdded });
         });
-    });
+    }
 });
 
 // Company crew lookup — returns captain for a given date where Kyle is SIC
 // Fetches the Schedaero daily calendar using stored credentials and parses
 // <BottomLeft>CAPT/KDK</BottomLeft> crew assignments.
-app.get('/api/kyle/company-crew', async (req, res) => {
+app.get('/api/kyle/company-crew', requireKyle, async (req, res) => {
     const { date } = req.query; // YYYY-MM-DD
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date required (YYYY-MM-DD)' });
     const db = getDB();
-    db.get(`SELECT value FROM settings WHERE key='schedaero-creds'`, async (err, row) => {
-        if (err || !row) return res.status(400).json({ error: 'No Schedaero credentials saved' });
-        let creds;
-        try { creds = JSON.parse(row.value); } catch { return res.status(500).json({ error: 'Corrupt credentials' }); }
+    (async () => {
+        const creds = getSchedaeroCreds();
         if (!creds.cookie || !creds.url) return res.status(400).json({ error: 'Incomplete credentials' });
         const baseUrl = creds.url.split('?')[0]; // strip any existing query params
         const calUrl = `${baseUrl}/${date}?ajax=true&_=${Date.now()}`;
@@ -4044,7 +4085,7 @@ app.get('/api/kyle/company-crew', async (req, res) => {
         } catch (e) {
             res.status(500).json({ error: e.message });
         }
-    });
+    })();
 });
 
 // Live flight tracking — position + accumulated trail
@@ -6523,7 +6564,17 @@ app.get('/api/version', (req, res) => {
 // ── Page routes ────────────────────────────────────────────────────────
 const ROSTER_LOGIN_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>CrewSync · Roster</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/icon.svg" type="image/svg+xml"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#09090b;color:#e4e4e7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}.card{background:#18181b;border:1px solid #27272a;border-radius:16px;padding:32px 28px;width:100%;max-width:340px}h2{margin:0 0 24px;font-size:18px;font-weight:700;text-align:center}input{width:100%;padding:10px 14px;background:#09090b;border:1px solid #3f3f46;border-radius:8px;color:#e4e4e7;font-size:15px;outline:none;margin-bottom:12px}input:focus{border-color:#6366f1}button{width:100%;padding:11px;background:#6366f1;border:none;border-radius:8px;color:#fff;font-size:15px;font-weight:600;cursor:pointer}button:hover{background:#4f46e5}.err{color:#f87171;font-size:13px;text-align:center;margin-bottom:10px;display:none}</style></head><body><div class="card"><h2>CrewSync</h2><form method="POST" action="/crew-roster/login"><p class="err" id="e">Incorrect password</p><input type="password" name="password" placeholder="Password" autofocus><button type="submit">Sign In</button></form></div><script>if(location.search.includes('err'))document.getElementById('e').style.display='block'</script></body></html>`;
 
-const ROSTER_PW = process.env.ROSTER_PASSWORD || '[removed]';
+// The crew-roster password lives only in .env (ROSTER_PASSWORD). Unset means the roster pages and the
+// DB download stay locked. The sign-in cookie holds a hash of it, not the password itself, and
+// changing the password signs everyone out.
+const ROSTER_PW = process.env.ROSTER_PASSWORD || '';
+const ROSTER_COOKIE = ROSTER_PW ? require('crypto').createHash('sha256').update('crewsync-roster:' + ROSTER_PW).digest('hex') : '';
+const rosterPwOk = given => {
+    if (!ROSTER_PW || typeof given !== 'string') return false;
+    const a = Buffer.from(given), b = Buffer.from(ROSTER_PW);
+    return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+};
+const rosterCookieOk = req => !!ROSTER_COOKIE && (req.headers.cookie || '').split(/;\s*/).includes('roster_auth=' + ROSTER_COOKIE);
 
 // Display-only timezone for the NetJets Lookup page: airports.dat lacks many small fields NetJets
 // uses (E38, 27K), so fall back to the nearest airport that has one, using coordinates from the
@@ -6578,15 +6629,13 @@ function _nearestTz(lat, lon) {
 }
 
 function rosterAuth(req, res, next) {
-    const cookie = req.headers.cookie || '';
-    const match = cookie.match(/roster_auth=([^;]+)/);
-    if (match && match[1] === ROSTER_PW) return next();
+    if (rosterCookieOk(req)) return next();
     res.send(ROSTER_LOGIN_PAGE);
 }
 
 app.post('/crew-roster/login', express.urlencoded({ extended: false }), (req, res) => {
-    if (req.body.password === ROSTER_PW) {
-        res.setHeader('Set-Cookie', `roster_auth=${ROSTER_PW}; Path=/crew-roster; HttpOnly; Max-Age=2592000`);
+    if (rosterPwOk(req.body.password)) {
+        res.setHeader('Set-Cookie', `roster_auth=${ROSTER_COOKIE}; Path=/crew-roster; HttpOnly; SameSite=Lax; Max-Age=2592000`);
         return res.redirect('/crew-roster');
     }
     res.redirect('/crew-roster?err=1');
@@ -6597,8 +6646,9 @@ app.post('/crew-roster/add-viewer', rosterAuth, express.urlencoded({ extended: f
     const { firstName, lastName } = req.body;
     if (!firstName || !firstName.trim()) return res.redirect('/crew-roster?err=name');
     const db = getDB();
-    const name = lastName && lastName.trim() ? `${firstName.trim()} ${lastName.trim()}` : firstName.trim();
-    const baseKey = firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const name = cleanText(lastName && lastName.trim() ? `${cleanText(firstName)} ${cleanText(lastName)}` : firstName);
+    if (!name) return res.redirect('/crew-roster?err=name');
+    const baseKey = firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'viewer';
     const token = generateToken();
     const tryInsert = (key, attempt) => {
         const finalKey = attempt === 0 ? key : `${key}${attempt}`;
@@ -6617,10 +6667,7 @@ app.post('/crew-roster/add-viewer', rosterAuth, express.urlencoded({ extended: f
 
 // DB download — password-protected, for local dev sync
 app.get('/admin/download-db', (req, res) => {
-    const cookie = req.headers.cookie || '';
-    const cookieOk = cookie.match(/roster_auth=([^;]+)/)?.[1] === ROSTER_PW;
-    const queryOk  = req.query.pw === ROSTER_PW;
-    if (!cookieOk && !queryOk) return res.status(401).send('Unauthorized');
+    if (!rosterCookieOk(req) && !rosterPwOk(req.query.pw)) return res.status(401).send('Unauthorized');
     res.download(path.join(__dirname, 'dispatch.db'), 'dispatch.db');
 });
 
@@ -6960,8 +7007,8 @@ app.get('/crew-roster', rosterAuth, (req, res) => {
             const avatarBg = isViewer ? '#064e3b' : '#1e3a5f';
             const avatarColor = isViewer ? '#34d399' : '#60a5fa';
             const sub = isViewer
-                ? `${r.pilot_key} · View only`
-                : [r.pilot_key, r.base && `base ${r.base}`, r.home_airport && r.home_airport !== r.base && `home ${r.home_airport}`].filter(Boolean).join(' · ');
+                ? `${escHtml(r.pilot_key)} · View only`
+                : escHtml([r.pilot_key, r.base && `base ${r.base}`, r.home_airport && r.home_airport !== r.base && `home ${r.home_airport}`].filter(Boolean).join(' · '));
             const activeStr = fmtActive(r.last_active);
             const dotColor = activeColor(r.last_active);
             const cardBorder = isViewer ? '#166534' : '#27272a';
@@ -6969,7 +7016,7 @@ app.get('/crew-roster', rosterAuth, (req, res) => {
   <div style="display:flex;align-items:center;gap:12px">
     <div style="width:40px;height:40px;border-radius:10px;background:${avatarBg};color:${avatarColor};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${isViewer?'18':'13'}px;flex-shrink:0">${initials}</div>
     <div style="flex:1">
-      <div style="font-weight:800;font-size:15px;color:#fff">${r.name}</div>
+      <div style="font-weight:800;font-size:15px;color:#fff">${escHtml(r.name)}</div>
       <div style="font-size:11px;color:#52525b;font-weight:600;margin-top:2px">${sub}</div>
     </div>
     <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
@@ -7067,15 +7114,15 @@ app.get('/admin/users', (req, res) => {
                 const initials = (u.name || '').split(' ').map(w => w[0]).join('').slice(0, 2);
                 const isViewer = u.role === 'viewer';
                 const sub = isViewer
-                    ? `${u.pilot_key} · View only`
-                    : [u.base, u.home_airport && u.home_airport !== u.base ? `home ${u.home_airport}` : null, u.role].filter(Boolean).join(' · ');
+                    ? `${escHtml(u.pilot_key)} · View only`
+                    : escHtml([u.base, u.home_airport && u.home_airport !== u.base ? `home ${u.home_airport}` : null, u.role].filter(Boolean).join(' · '));
                 const avatarBg = isViewer ? '#064e3b' : '#1e3a5f';
                 const avatarColor = isViewer ? '#34d399' : '#60a5fa';
                 return `<div class="card">
   <div class="card-header">
     <div class="avatar" style="background:${avatarBg};color:${avatarColor}">${isViewer ? '👁' : initials}</div>
     <div>
-      <div class="name">${u.name}</div>
+      <div class="name">${escHtml(u.name)}</div>
       <div class="sub">${sub || u.pilot_key}</div>
     </div>
   </div>
@@ -7455,20 +7502,21 @@ app.post('/api/join', async (req, res) => {
     if (!firstName) return res.status(400).json({ error: 'Name required' });
 
     const db = getDB();
-    const name = lastName ? `${firstName.trim()} ${lastName.trim()}` : firstName.trim();
+    const name = cleanText(lastName ? `${cleanText(firstName)} ${cleanText(lastName)}` : firstName);
+    if (!name) return res.status(400).json({ error: 'Name required' });
     // Derive a unique pilot_key from first name, add number suffix if collision
-    const baseKey = firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const baseKey = String(firstName).trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'pilot';
     const token = generateToken();
-    const safeRole    = (role || '').trim();
-    const safeParser  = (parserType || 'other').trim();
-    const safeCode    = (airlineCode || '').trim().toUpperCase();
-    const safeHome    = (homeAirport || '').toUpperCase().trim();
+    const safeRole    = cleanText(role, 40);
+    const safeParser  = (String(parserType || 'other').trim().match(/^[a-z0-9_]{1,40}$/) || ['other'])[0];
+    const safeCode    = cleanText(airlineCode, 8).toUpperCase();
+    const safeHome    = cleanAirport(homeAirport);
 
     const tryInsert = (key, attempt) => {
         const finalKey = attempt === 0 ? key : `${key}${attempt}`;
         db.run(
             `INSERT INTO pilots (pilot_key, name, base, home_airport, role, parser_type, airline_code, token) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            [finalKey, name, (base || '').toUpperCase().trim(), safeHome, safeRole, safeParser, safeCode, token],
+            [finalKey, name, cleanAirport(base), safeHome, safeRole, safeParser, safeCode, token],
             function(err) {
                 if (err && err.message.includes('UNIQUE')) return tryInsert(key, attempt + 1);
                 if (err) return res.status(500).json({ error: err.message });
@@ -7485,6 +7533,16 @@ process.on('unhandledRejection', (reason) => {
 });
 process.on('uncaughtException', (err) => {
     console.error('[uncaughtException]', err);
+});
+
+// Kyle's Schedaero session (kept in .env, see getSchedaeroCreds). Declared before the generic
+// settings routes so it never falls through to the settings table.
+app.get('/api/settings/schedaero-creds', requireKyle, (req, res) => res.json(getSchedaeroCreds()));
+app.post('/api/settings/schedaero-creds', requireKyle, (req, res) => {
+    const { url, apiToken, cookie, monthsBack, monthsAhead } = req.body || {};
+    if (url && !isSchedaeroUrl(url)) return res.status(400).json({ error: 'Not a Schedaero URL' });
+    try { saveSchedaeroCreds({ url, apiToken, cookie, monthsBack, monthsAhead }); res.json({ success: true }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 // Settings — generic key/value store for persisting app config across devices
@@ -7706,7 +7764,7 @@ app.get('/api/share-links', (req, res) => _shareLinkOwner(req, res, owner => {
 }));
 app.post('/api/share-links', (req, res) => _shareLinkOwner(req, res, owner => {
     const db = getDB();
-    const clean = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    const clean = v => cleanText(v, 30);
     const first = clean(req.body?.firstName), rel = clean(req.body?.relationship);
     if (!first || !rel) return res.status(400).json({ error: 'Enter their first name and how they know you' });
     db.get(`SELECT name, (SELECT COUNT(*) FROM pilots WHERE shared_by=? AND role='viewer') AS n FROM pilots WHERE pilot_key=?`, [owner, owner], (err, me) => {
@@ -7973,13 +8031,7 @@ async function autoSyncAllICS() {
 
 async function autoSyncKyleSchedaero() {
     const db = getDB();
-    const row = await new Promise((resolve, reject) => {
-        db.get(`SELECT value FROM settings WHERE key='schedaero-creds'`, (err, row) => {
-            if (err) return reject(err); resolve(row);
-        });
-    });
-    if (!row) return;
-    const creds = JSON.parse(row.value);
+    const creds = getSchedaeroCreds();
     if (!creds.cookie || !creds.url || !creds.apiToken) return;
     const now = new Date();
     const back  = parseInt(creds.monthsBack)  || 0;
@@ -8030,19 +8082,15 @@ scheduleNextSync();
 
 // Keepalive — ping Schedaero every 20 min with stored creds so the session never expires
 setInterval(async () => {
-    const db = getDB();
-    db.get(`SELECT value FROM settings WHERE key='schedaero-creds'`, async (err, row) => {
-        if (err || !row) return;
-        const creds = JSON.parse(row.value);
-        if (!creds.cookie || !creds.url || !creds.apiToken) return;
-        const now = new Date();
-        try {
-            await fetchSchedaeroMonth(creds.cookie, creds.url, creds.apiToken, now.getMonth() + 1, now.getFullYear());
-            console.log('[SchedAero keepalive] session still active');
-        } catch (e) {
-            console.log(`[SchedAero keepalive] ${e.message}`);
-        }
-    });
+    const creds = getSchedaeroCreds();
+    if (!creds.cookie || !creds.url || !creds.apiToken) return;
+    const now = new Date();
+    try {
+        await fetchSchedaeroMonth(creds.cookie, creds.url, creds.apiToken, now.getMonth() + 1, now.getFullYear());
+        console.log('[SchedAero keepalive] session still active');
+    } catch (e) {
+        console.log(`[SchedAero keepalive] ${e.message}`);
+    }
 }, 20 * 60 * 1000);
 
 // Memory log. The droplet has 1 GB and the kernel kills this process with no trace of what filled it

@@ -16,7 +16,7 @@
             if (la) document.getElementById('schedaero-months').value = la;
             // Overlay with server-stored creds — synced across all devices
             try {
-                const c = await fetch(`${API_BASE}/settings/schedaero-creds`).then(r => r.json());
+                const c = await fetch(`${API_BASE}/settings/schedaero-creds?token=${myToken || ''}`).then(r => r.json());
                 if (c.url)         document.getElementById('schedaero-url').value         = c.url;
                 if (c.apiToken)    document.getElementById('schedaero-apitoken').value    = c.apiToken;
                 if (c.cookie)      document.getElementById('schedaero-cookie').value      = c.cookie;
@@ -45,7 +45,7 @@
             const orig = btn ? btn.textContent : '';
             if (btn) { btn.textContent = '⟳ Syncing…'; btn.disabled = true; }
             try {
-                const resp = await fetch(`${API_BASE}/pilots/kyle/quick-sync-schedaero`, { method: 'POST' });
+                const resp = await fetch(`${API_BASE}/pilots/kyle/quick-sync-schedaero?token=${myToken || ''}`, { method: 'POST' });
                 const data = await resp.json();
                 if (data.success) {
                     loadPilot('kyle');
@@ -94,7 +94,7 @@
                 const month = d.getMonth() + 1;
                 const year  = d.getFullYear();
                 try {
-                    const resp = await fetch(`${API_BASE}/pilots/kyle/sync-schedaero`, {
+                    const resp = await fetch(`${API_BASE}/pilots/kyle/sync-schedaero?token=${myToken || ''}`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ cookie, schedaeroUrl: url, apiToken, month, year })
@@ -123,7 +123,7 @@
                 localStorage.setItem('schedaero_cookie',       cookie);
                 localStorage.setItem('schedaero_months_back',  monthsBack);
                 localStorage.setItem('schedaero_months_ahead', monthsAhead);
-                fetch(`${API_BASE}/settings/schedaero-creds`, {
+                fetch(`${API_BASE}/settings/schedaero-creds?token=${myToken || ''}`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url, apiToken, cookie, monthsBack, monthsAhead })
                 }).catch(() => {});

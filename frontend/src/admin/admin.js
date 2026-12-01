@@ -63,18 +63,20 @@ async function openAdminPanel(tab = 'users') {
             grid.innerHTML = filtered.map(u => {
                 const link = `${location.origin}/app?u=${u.token}`;
                 const isViewer = u.role === 'viewer';
-                const initials = isViewer ? '👁' : (u.name || u.pilot_key).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                const initials = isViewer ? '👁' : escapeHtml((u.name || u.pilot_key).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase());
+                // A name goes into onclick as a JS string: JSON-quote it, then HTML-escape it for the attribute.
+                const nameArg = escapeHtml(JSON.stringify(u.name || ''));
                 const color = isViewer ? '#10b981' : (PILOT_COLORS[u.pilot_key] || '#6366f1');
                 const subtext = isViewer
-                    ? `${u.pilot_key} · View only${u.shared_by ? ` · via ${escapeHtml(PILOT_NAMES[u.shared_by] || u.shared_by)}` : ''}`
-                    : `${u.pilot_key} · base ${u.base || '—'}${u.home_airport && !sameApt(u.home_airport, u.base) ? ` · home ${u.home_airport}` : ''} · ${u.parser_type || 'other'}`;
+                    ? `${escapeHtml(u.pilot_key)} · View only${u.shared_by ? ` · via ${escapeHtml(PILOT_NAMES[u.shared_by] || u.shared_by)}` : ''}`
+                    : escapeHtml(`${u.pilot_key} · base ${u.base || '—'}${u.home_airport && !sameApt(u.home_airport, u.base) ? ` · home ${u.home_airport}` : ''} · ${u.parser_type || 'other'}`);
                 let warnCount = 0;
                 try { warnCount = u.parser_warnings ? JSON.parse(u.parser_warnings).length : 0; } catch { warnCount = 0; }
                 return `<div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 hover:border-zinc-700 transition-colors" style="${isViewer ? 'border-color:#166534' : ''}">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shrink-0" style="background:${color}22;color:${color}">${initials}</div>
                         <div class="min-w-0">
-                            <div class="text-base font-black text-white truncate">${u.name}</div>
+                            <div class="text-base font-black text-white truncate">${escapeHtml(u.name)}</div>
                             <div class="text-[11px] text-zinc-500 font-bold truncate">${subtext}</div>
                         </div>
                     </div>
@@ -84,11 +86,11 @@ async function openAdminPanel(tab = 'users') {
                     <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
                         <div class="flex-1 text-[11px] font-mono text-zinc-400 overflow-hidden text-ellipsis whitespace-nowrap">${link}</div>
                         <button onclick="copyText('${link}').then(ok=>showToast(ok?'Link copied':'Copy failed','info',2000))" class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-blue-400 hover:bg-zinc-800 transition-colors shrink-0" title="Copy link">⧉</button>
-                        <button onclick="confirmRegenerateToken('${u.pilot_key}','${u.name}')" class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-amber-400 hover:bg-zinc-800 transition-colors shrink-0" title="Generate new link">↺</button>
+                        <button onclick="confirmRegenerateToken('${u.pilot_key}',${nameArg})" class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-amber-400 hover:bg-zinc-800 transition-colors shrink-0" title="Generate new link">↺</button>
                     </div>
                     <div class="flex gap-2 pt-1">
                         <button onclick="openEditUserModal('${u.pilot_key}')" class="flex-1 py-2.5 bg-zinc-800 hover:bg-blue-600 text-zinc-200 hover:text-white rounded-xl font-black uppercase text-[11px] tracking-wide transition-colors">✎ Edit</button>
-                        <button onclick="confirmDeleteUser('${u.pilot_key}','${u.name}')" class="flex-1 py-2.5 bg-zinc-800 hover:bg-red-600 text-zinc-400 hover:text-white rounded-xl font-black uppercase text-[11px] tracking-wide transition-colors">🗑 Delete</button>
+                        <button onclick="confirmDeleteUser('${u.pilot_key}',${nameArg})" class="flex-1 py-2.5 bg-zinc-800 hover:bg-red-600 text-zinc-400 hover:text-white rounded-xl font-black uppercase text-[11px] tracking-wide transition-colors">🗑 Delete</button>
                     </div>
                 </div>`;
             }).join('');
@@ -141,7 +143,7 @@ async function openAdminPanel(tab = 'users') {
                     <div class="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                         <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${barColor}"></div>
                     </div>
-                    <div class="text-[9px] text-zinc-600 mt-1">${f.note}</div>
+                    <div class="text-[9px] text-zinc-600 mt-1">${escapeHtml(f.note)}</div>
                 </div>`;
             }).join('');
 

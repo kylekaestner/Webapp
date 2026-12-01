@@ -206,7 +206,7 @@ The header button opens on today. The day detail's **+ Add Flight** opens on tha
 
 ## Schedaero sync (Kyle)
 
-**Full sync** (`openSchedaeroSync()` → `syncSchedaero()` → `POST /api/pilots/kyle/sync-schedaero`): requires GetMonth URL, API token (x-avinode-apitoken header), full session cookie. Syncs a configurable month range (back 0–6, ahead 1–6 months). Credentials saved server-side in `settings` after success.
+**Full sync** (`openSchedaeroSync()` → `syncSchedaero()` → `POST /api/pilots/kyle/sync-schedaero`): requires GetMonth URL, API token (x-avinode-apitoken header), full session cookie. Syncs a configurable month range (back 0–6, ahead 1–6 months). After a successful sync the credentials are saved server-side in the droplet's `.env` (`SCHEDAERO_URL`, `SCHEDAERO_API_TOKEN`, `SCHEDAERO_COOKIE`, `SCHEDAERO_MONTHS_BACK`/`_AHEAD`; `saveSchedaeroCreds()` updates `process.env` and rewrites those lines). They're kept out of the database so a copy of `dispatch.db` never carries the session. Every Schedaero route takes Kyle's or admin's token (`requireKyle`), and the sync form sends `myToken`.
 
 **Event types** (`parseSchedaeroData()`): `HARD` → `hard`, `VAC…`/`FH`/`FHOL`/`FLOATING…` → `vacation`, `OFD`/`OFFICE` → `training`, `SOFT…` → `soft`. A soft day is a tentative day off around peak travel. Schedaero changes it to HARD or a work day by 5PM the day before, so the next sync replaces it and nothing here converts it. It shows as SOFT DAY, a flight that day takes priority, and Off Days counts Kyle as off but marks the chip "soft" (`certain: false`).
 

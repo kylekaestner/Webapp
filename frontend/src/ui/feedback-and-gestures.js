@@ -26,7 +26,8 @@
             haptic(hapticMap[type] ?? 'tap');
             const el = document.createElement('div');
             el.className = `toast toast-${type}`;
-            el.innerHTML = `<span style="font-size:15px;flex-shrink:0">${icons[type] || icons.info}</span><span>${msg}</span>`;
+            el.innerHTML = `<span style="font-size:15px;flex-shrink:0">${icons[type] || icons.info}</span><span></span>`;
+            el.lastChild.textContent = msg; // plain text: messages can carry pilot names
             const container = document.getElementById('toast-container');
             container.appendChild(el);
             const dismiss = () => {

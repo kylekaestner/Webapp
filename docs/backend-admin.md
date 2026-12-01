@@ -36,7 +36,9 @@ Full build history, every bug found/fixed along the way, and the security holes 
 
 ## Crew roster page (`/crew-roster`)
 
-Server-side HTML in `server.js` (~line 2068). Protected by `rosterAuth` middleware (password from env), admin only. Per-pilot card: initials avatar (viewers get 👁, blue bg), name/pilot_key/base/home_airport, last-active timestamp + colored dot.
+**Typed text is cleaned when it's saved.** Names, role and airline code go through `cleanText()` (it strips < > " & and the backtick, plus control characters, and keeps apostrophes). Base and home airport go through `cleanAirport()` (letters and digits, 4 max). This covers `/api/join`, `PUT /api/pilots/:key`, roster add-viewer and share links, so no page can be handed HTML through a pilot's profile. The server-rendered admin pages also run names through `escHtml()`. In the app, the admin panel, notifications and Crew Intel use `escapeHtml()`, and `showToast()` sets its message as plain text.
+
+Server-side HTML in `server.js` (~line 2068). Protected by `rosterAuth` middleware, admin only. The password is `ROSTER_PASSWORD` in the droplet's `.env` and nowhere in the code (the repo is public). If it isn't set, the roster pages and `/admin/download-db` stay locked. The `roster_auth` cookie holds a SHA-256 of the password rather than the password itself, so changing it signs everyone out. `/admin/download-db?pw=` takes the same password. Per-pilot card: initials avatar (viewers get 👁, blue bg), name/pilot_key/base/home_airport, last-active timestamp + colored dot.
 
 **Last-active color scale:**
 
@@ -58,7 +60,7 @@ There's also a NetJets-specific lookup sub-page, `/crew-roster/netjets-lookup` �
 Kyle's company ON/OFF, open-trip and flying-balance calendar (built from the Schedaero company calendar). **A separate tool, not part of CrewSync**: it lives in `/var/www/crew-calendar` on the droplet (source of truth on Kyle's PC in `E:schedaero-export`), outside this repo and its database. That folder holds its code (`router.js`, `fetch.js`, the build scripts, the page template), the weekly Schedaero JSON files and the built page, and its own `.secret`; it has no database. `server.js` mounts its `router.js` at `/crew-calendar` only if the folder exists (`CREW_CALENDAR_DIR`, default `../crew-calendar`), so CrewSync runs the same without it.
 
 - **Password**: set in the calendar's own `router.js` on the droplet (`CREW_CALENDAR_PASSWORD` overrides); Kyle has it. Never write it into this repo. Signing in sets an HttpOnly `crewcal` cookie for 30 days, a keyed hash of the password, so changing it signs everyone out. 5 wrong tries lock that IP out for 15 minutes (in memory, cleared by a restart). Pages are `no-store` and `noindex`. The droplet is plain http, so the password crosses the network unencrypted.
-- **Refresh** (`POST /crew-calendar/refresh`, signed in, one at a time): `fetch.js` pulls 3 days back (late flight-time changes) through a month ahead (2-3 weekly 30-day requests, from the Monday on or before 3 days ago; the merge lets the newest fetch win, so older files only fill days outside that window) using CrewSync's stored Schedaero session (`settings.schedaero-creds`, **opened read-only**; if it's expired, sync once from CrewSync), then the build scripts run as child processes. About 20-30 s.
+- **Refresh** (`POST /crew-calendar/refresh`, signed in, one at a time): `fetch.js` pulls 3 days back (late flight-time changes) through a month ahead (2-3 weekly 30-day requests, from the Monday on or before 3 days ago; the merge lets the newest fetch win, so older files only fill days outside that window) using CrewSync's Schedaero session (`SCHEDAERO_COOKIE`/`SCHEDAERO_API_TOKEN`, read from the environment CrewSync passes it, else straight from `/var/www/Webapp/.env`; if it's expired, sync once from CrewSync), then the build scripts run as child processes. About 20-30 s.
 - **Updating its code**: edit in `E:schedaero-export`, copy the changed files to `/var/www/crew-calendar` (pscp), restart pm2 only if `router.js` changed. It isn't in git; this repo only has the mount.
 
 ## API endpoints (server.js)
@@ -69,7 +71,8 @@ GET  /api/pilots/:key                     pilot + all segments — token require
 GET  /api/pilots-directory                non-admin-gated directory listing (no token column)
 GET  /api/pilots/:key/here-now             token required, friend-gated (`requireCanViewPilot`)
 GET  /api/segments                         admin only (`requireAdmin`)
-GET/POST /api/settings/:key                admin only, except `schedaero-creds`, left open for now at Kyle's request
+GET/POST /api/settings/schedaero-creds     Kyle or admin: reads/saves the Schedaero session in .env (SCHEDAERO_*)
+GET/POST /api/settings/:key                admin only
 GET  /api/admin/stats                      admin only
 POST /api/early-landing                    token required in the body
 POST /api/pilots/:key/upload              upload schedule file — token required, admin-or-self
@@ -82,8 +85,9 @@ DELETE /api/pilots/:key                   delete pilot + segments — token requ
 POST /api/pilots/:key/regenerate-token    reissue login token — token required, admin only
 POST /api/pilots/:key/sync-ics            trigger ICS sync — token required, admin-or-self
 GET  /api/pilots/:key/ics-url             get stored ICS URL — token required, admin-or-self
-POST /api/pilots/kyle/sync-schedaero      full Schedaero sync (Kyle only)
-POST /api/pilots/kyle/quick-sync-schedaero  quick sync (Kyle only)
+POST /api/pilots/kyle/sync-schedaero      full Schedaero sync (Kyle or admin token; *.avinode.com URLs only)
+POST /api/pilots/kyle/quick-sync-schedaero  quick sync (Kyle or admin token)
+GET  /api/kyle/company-crew                captain for a date (Kyle or admin token)
 POST /api/early-landing                   report early landing
 GET  /api/live-position                   live position for one callsign (SWIM/STDDS/ADS-B, accepts ?origin=)
 GET  /api/flight-status                   batched live/airborne/parked/times for several callsigns (accepts ?origins=)

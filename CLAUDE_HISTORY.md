@@ -440,3 +440,17 @@ NetJets CC codes (2026-11-26): the CC parser knew only X, OFF and P<n>. James's 
 Share links (2026-11-26): a pilot asked for a view-only link for family. Built on the existing viewer accounts plus the friend check rather than a new access path. Kyle picked the full app view-only for everyone,. Naming went "Mom - Mack", then first and last name, then (Kyle's final pick) first name plus relationship: "Linda (Mack's Mom)", which says who they are and whose they are without a surname. Since any pilot can now create viewers, viewers were also kept from the crew directory (it listed every pilot's name and base to any token), friend requests and Crew Intel writes. Kyle then asked that a family member who also knows another pilot can ask them directly: a viewer finds a pilot by exact first and last name, never by browsing, and the pilot approves. Chosen over the link owner adding pilots, so each pilot decides who sees their own schedule.
 
 Year in Review rebuilt (2026-11-27): the old Wrapped computed in the browser, subtracted airport-local times as if they shared a clock (STL-LGA came out an hour long), counted deadheads as landings and skipped legs without stored block time. Kyle asked for a redo with new themes, percentiles and 15-20 slides, previewed in the real app. Stats moved to one server engine (wrapped-stats.js) so percentiles compare like with like; checking it on every pilot found former bases and an unrecorded base counted as layovers (Sam's LGA, Logan's SFO: now bases and crash pads), aircraft types in the tail field (CR7, 321), return-to-gate legs, and Drew's legs stored twice by a sync with new times (his calendar likely shows them too). Kyle picked three themes to choose between, mid-December opening, all-CrewSync percentiles, and a real track after the synth music sounded cartoonish. First prod load took 27 s: _lookupTzForAirport scanned every airport (building a 70k-entry list) per miss; it now uses a 1-degree grid (same answers on 300 airports, about 1000x faster), and Wrapped yields between pilots.
+
+## Passwords out of the code, Schedaero session into .env (2026-11-30)
+
+A security review Kyle asked for found that the GitHub repo is public. The crew-roster password had a hardcoded fallback in `server.js`, readable by anyone, and `/admin/download-db?pw=` takes that password, so anyone could download the whole database. `GET /api/settings/schedaero-creds` returned Kyle's live Schedaero cookie and API token to anyone, and the Schedaero sync/company-crew routes had no login check. The full sync would also fetch any URL a caller gave it.
+
+What changed:
+- `ROSTER_PASSWORD` is read from .env only, with no fallback, and the cookie is now a hash.
+- The Schedaero session moved out of the `settings` table into `.env` (`SCHEDAERO_*`), and the row was deleted.
+- Every Schedaero route now needs Kyle's or admin's token (`requireKyle`), and the full sync only accepts `*.avinode.com` URLs.
+- The crew calendar's `fetch.js` reads the same variables.
+
+The same review found that `/api/join` (no login) let anyone save a name that's really HTML. The admin pages showed names unescaped, so a fake signup could run script in the admin's browser and read the admin login. Any pilot could also send crossing alerts with arbitrary text to other pilots. Names and airports are now cleaned when they're saved, and the admin pages, notifications and toasts escape what they show.
+
+Kyle's rules from this review: never regenerate existing login links, keep the repo public, and keep passwords out of the code.

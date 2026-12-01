@@ -127,8 +127,8 @@
                 <div class="px-4 py-3 flex gap-3 items-start cursor-pointer hover:bg-zinc-800/40 transition-colors ${n.is_read ? 'opacity-50' : ''}" onclick="notifClick(${n.id})">
                     <div class="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${n.is_read ? 'bg-zinc-700' : 'bg-blue-500'}"></div>
                     <div class="flex-1 min-w-0">
-                        <div class="text-xs font-black text-white leading-tight">${n.title}</div>
-                        <div class="text-[11px] text-zinc-400 mt-0.5 leading-snug">${n.body}</div>
+                        <div class="text-xs font-black text-white leading-tight">${escapeHtml(n.title)}</div>
+                        <div class="text-[11px] text-zinc-400 mt-0.5 leading-snug">${escapeHtml(n.body)}</div>
                     </div>
                     <span class="text-[9px] text-zinc-600 shrink-0 mt-0.5">${_rel(n.created_at)}</span>
                 </div>
