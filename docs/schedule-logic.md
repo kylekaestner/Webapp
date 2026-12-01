@@ -88,6 +88,8 @@ Runs during `loadPilot()`. Walks all `type='flight'` segments (excluding `trip='
 
 A pilot is "off" on a date if they have **no** `flight`, `reserve`, or `ground` segments on that calendar date. `trip='PERSONAL'` flights are excluded from the "working" set. Kyle's `type='hard'` and `type='vacation'` segments are both confirmed off days. Reserve windows mark every day in the window as "working" (local airport date, so UTC Kyle doesn't mismark). A date is "common off" when all selected pilots are simultaneously off.
 
+**"No upcoming schedule" warning**: a pilot is flagged when their schedule covers (through the end of the month of their last working day) more than 7 days less than the **median** coverage of the pilots whose schedule still reaches today. Kyle and NetJets manual-tracking pilots are never flagged and don't count toward the median. It used to compare against the single furthest date anyone had, so one pilot's far-future or mis-dated rows (Sam's Jan 1-2 legs stored as Feb-May 2027) flagged everyone.
+
 **Off Days tab UI**: List view (default, `renderCommonOffSection()`, chronological rows grouped by date) and Calendar view (`renderOffDayCalendar()`, month grid with colored name pills per off pilot — amber cell = all selected off, green = majority off; independent month nav via `prevOffMonth`/`nextOffMonth`). State: `_offDayView`, `_offDayYear`, `_offDayMonth`, `_offDaySelected`, `_offDayFilter`.
 
 ### Auto-sync schedule (server.js)

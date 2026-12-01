@@ -91,19 +91,28 @@
                 pilotFlyingDates[k] = flying;
             });
 
-            const stalePilots = allDatesMax
+            // Schedules publish as whole bid months, so a pilot's data covers through the end of the
+            // month of their last working day -- a real block of days off at the end of the month
+            // (Drew) isn't missing data. Kyle and manual-tracking (NetJets) pilots don't count: their
+            // data is sparse or runs on its own sync, not a sign of an old upload.
+            const coveredThrough = k => {
+                if (!pilotMaxDate[k]) return null;
+                const last = new Date(pilotMaxDate[k] + 'T12:00:00');
+                return new Date(last.getFullYear(), last.getMonth() + 1, 0, 12);
+            };
+            const uploadsSchedule = k => k !== 'kyle' && pilotsCache[k]?.parser_type !== 'manual_netjets';
+            // The bar is the median coverage of pilots whose schedule still reaches today, not the
+            // furthest one: a single pilot's far-future or mis-dated rows (Sam's 2027 legs) used to
+            // flag everyone else as "no upcoming schedule".
+            const todayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+            const currentEnds = PILOT_KEYS.filter(uploadsSchedule).map(coveredThrough)
+                .filter(d => d && d >= todayNoon).sort((a, b) => a - b);
+            const refEnd = currentEnds.length ? currentEnds[Math.floor((currentEnds.length - 1) / 2)] : null;
+            const stalePilots = refEnd
                 ? activeKeys.filter(k => {
-                    // Same reasoning as Kyle's exclusion -- a manual-tracking pilot's segment
-                    // data is sparse by design (legs only exist once auto-created or manually
-                    // added), not a sign their schedule is actually out of date.
-                    if (k === 'kyle' || pilotsCache[k]?.parser_type === 'manual_netjets') return false;
-                    // Schedules publish as whole bid months, so a pilot's data covers through the
-                    // end of the month of their last working day -- a real block of days off at the
-                    // end of the month (Drew) isn't missing data.
-                    const last = new Date((pilotMaxDate[k] || '2000-01-01') + 'T12:00:00');
-                    const coveredThrough = new Date(last.getFullYear(), last.getMonth() + 1, 0, 12);
-                    const diff = (new Date(allDatesMax + 'T12:00:00') - coveredThrough) / 86400000;
-                    return diff > 7;
+                    if (!uploadsSchedule(k)) return false;
+                    const end = coveredThrough(k);
+                    return !end || (refEnd - end) / 86400000 > 7;
                   })
                 : [];
 
