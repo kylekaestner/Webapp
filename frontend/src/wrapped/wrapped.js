@@ -12,7 +12,8 @@
         // it (Open or Later) or opening Year in Review any other way after it goes live records it on the
         // server, so it shows once per pilot, not once per device.
         const _wrappedYear = () => WRAPPED_OPENS.slice(0, 4);
-        const _wrappedPopupDue = () => !!myPilot && !isDemo && !myViewer && _localToday() >= WRAPPED_OPENS && _wrappedSeenYear !== _wrappedYear();
+        // Preview pilots get it early too, so it can be tried before it goes live; it's still once per pilot.
+        const _wrappedPopupDue = () => !!myPilot && !isDemo && !myViewer && (_localToday() >= WRAPPED_OPENS || WRAPPED_PREVIEW_PILOTS.includes(myPilot)) && _wrappedSeenYear !== _wrappedYear();
         function _markWrappedSeen() {
             if (!_wrappedPopupDue()) return;
             _wrappedSeenYear = _wrappedYear();
