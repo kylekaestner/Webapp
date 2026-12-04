@@ -106,14 +106,16 @@ function computeWrappedStats({ pilot, segments, year, helpers }) {
         hours[f.depL.hour]++;
         (byDay[f.depL.date] = byDay[f.depL.date] || []).push(f);
     }
-    const busiestMonth = months.reduce((b, m, i) => m.legs && (!b || m.legs > b.legs || (m.legs === b.legs && m.block > b.block)) ? { i, legs: m.legs, block: m.block } : b, null);
+    // Busiest = most block time, legs only break a tie: Kyle's May (14 legs, 42.6 h) is busier than his
+    // September (19 shorter legs, 28.5 h), which won when this counted legs.
+    const busiestMonth = months.reduce((b, m, i) => m.legs && (!b || m.block > b.block || (m.block === b.block && m.legs > b.legs)) ? { i, legs: m.legs, block: m.block } : b, null);
 
     const days = Object.keys(byDay).sort();
     let busiestDay = null;
-    // Most legs, and on a tie the most block time (Kyle has six 3-leg days; the first one used to win).
+    // Most block time, and on a tie the most legs. By legs, Kyle's 3-leg 12/1 (8.6 h) beat his 9.6 h SUS-SJU-SUS on 5/17.
     for (const d of days) {
         const legs = byDay[d].length, block = byDay[d].reduce((s, f) => s + (f.block || 0), 0);
-        if (!busiestDay || legs > busiestDay.legs || (legs === busiestDay.legs && block > busiestDay.block)) {
+        if (!busiestDay || block > busiestDay.block || (block === busiestDay.block && legs > busiestDay.legs)) {
             busiestDay = { date: d, legs, stops: [byDay[d][0].dep, ...byDay[d].map(f => f.arr)], block };
         }
     }
@@ -263,7 +265,7 @@ function crossings(mine, theirs, helpers) {
 // The metrics pilots are ranked on: higher is "more". Others' values never leave the server.
 const RANKED = ['blockMins', 'legs', 'nm', 'airports', 'nightsAway', 'longestLayover', 'earlyStarts', 'flyingDays', 'streak', 'busiestDay', 'lateNights'];
 const metricValue = (s, k) => k === 'longestLayover' ? (s.longestLayover?.mins || 0) : k === 'streak' ? s.streak.days
-    : k === 'busiestDay' ? (s.busiestDay?.legs || 0) : (s[k] || 0);
+    : k === 'busiestDay' ? (s.busiestDay?.block || 0) : (s[k] || 0);
 // pct = the share of the other pilots this one beats (ties count half). Null for a group under 4.
 function percentiles(all, me, minLegs = 10) {
     const group = all.filter(s => s.legs >= minLegs);

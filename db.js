@@ -399,6 +399,9 @@ function initDB() {
         // values get copied in. NULL means "no assigned color yet"; the frontend falls back to
         // its auto-assigned rotating palette (_assignColor()) for any pilot without one.
         db.run(`ALTER TABLE pilots ADD COLUMN color TEXT`, () => {});
+        // Year in Review: the year whose "it's ready" popup this pilot has answered (or whose Year in
+        // Review they opened after it went live), so the popup shows once per pilot, not once per device.
+        db.run(`ALTER TABLE pilots ADD COLUMN wrapped_seen TEXT`, () => {});
 
         // Backfill home_airport for known pilots where it hasn't been explicitly set.
         // home_airport = where the pilot LIVES; base = airline domicile (may differ for commuters).

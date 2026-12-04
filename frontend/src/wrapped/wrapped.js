@@ -6,6 +6,31 @@
 
         const WRAPPED_OPENS = '2026-12-15';
         const WRAPPED_PREVIEW_PILOTS = ['kyle'];
+        let _wrappedSeenYear = null; // from /api/pilots/by-token: the year whose "ready" popup this pilot answered
+
+        // One-time "your Year in Review is ready" popup, from WRAPPED_OPENS on, for real pilots only. Answering
+        // it (Open or Later) or opening Year in Review any other way after it goes live records it on the
+        // server, so it shows once per pilot, not once per device.
+        const _wrappedYear = () => WRAPPED_OPENS.slice(0, 4);
+        const _wrappedPopupDue = () => !!myPilot && !isDemo && !myViewer && _localToday() >= WRAPPED_OPENS && _wrappedSeenYear !== _wrappedYear();
+        function _markWrappedSeen() {
+            if (!_wrappedPopupDue()) return;
+            _wrappedSeenYear = _wrappedYear();
+            fetch(`/api/wrapped/seen?token=${encodeURIComponent(myToken || '')}`, { method: 'POST' }).catch(() => {});
+        }
+        function maybeShowWrappedPopup() {
+            if (!_wrappedPopupDue() || !wrappedAvailable()) return;
+            if (document.getElementById('view-wrapped')?.classList.contains('active')) return;
+            const el = document.getElementById('wrapped-ready-modal');
+            if (!el) return;
+            document.getElementById('wrapped-ready-title').textContent = `Your ${_wrappedYear()} Year in Review is ready`;
+            el.classList.remove('hidden');
+        }
+        function answerWrappedPopup(open) {
+            document.getElementById('wrapped-ready-modal')?.classList.add('hidden');
+            _markWrappedSeen();
+            if (open) openWrapped();
+        }
         const WRAPPED_THEMES = [
             { id: 'aurora', name: 'Aurora' },
             { id: 'cockpit', name: 'Cockpit' },
@@ -28,6 +53,7 @@
 
         async function openWrapped() {
             if (!wrappedAvailable()) return;
+            _markWrappedSeen();
             _wrappedPilotKey = myPilot || currentPilot;
             switchView('wrapped');
             _applyWrappedTheme();
@@ -358,14 +384,14 @@
                     <div class="ws-sub ws-in" style="--d:.8s">You flew it <b>${n} times</b>. It practically knows you by name.</div>`);
             }
 
-            const maxM = Math.max(...s.months.map(m => m.legs), 1);
+            const maxM = Math.max(...s.months.map(m => m.block), 1); // bars and "busiest" are both block time
             add('months', 330, () => `
                 <div class="ws-kicker ws-in">Month by month</div>
                 <div class="ws-headline ws-in" style="--d:.1s">${s.busiestMonth ? `${_W_MONTHS[s.busiestMonth.i]} was your busiest` : 'Your year'}</div>
                 <div class="ws-bars">${s.months.map((m, i) => `
-                    <div class="ws-bar ${s.busiestMonth?.i === i ? 'top' : ''}"><div class="ws-bar-fill ws-grow" style="--h:${(m.legs / maxM).toFixed(3)};--d:${(0.3 + i * 0.06).toFixed(2)}s"></div><span>${_W_MONTHS[i][0]}</span></div>`).join('')}
+                    <div class="ws-bar ${s.busiestMonth?.i === i ? 'top' : ''}"><div class="ws-bar-fill ws-grow" style="--h:${(m.block / maxM).toFixed(3)};--d:${(0.3 + i * 0.06).toFixed(2)}s"></div><span>${_W_MONTHS[i][0]}</span></div>`).join('')}
                 </div>
-                <div class="ws-sub ws-in" style="--d:1.2s">${s.busiestMonth ? `${s.busiestMonth.legs} legs and ${_wHM(s.busiestMonth.block)} of block in ${_W_MONTHS[s.busiestMonth.i]}.` : ''}</div>`);
+                <div class="ws-sub ws-in" style="--d:1.2s">${s.busiestMonth ? `${_wHM(s.busiestMonth.block)} of block over ${s.busiestMonth.legs} leg${s.busiestMonth.legs === 1 ? '' : 's'} in ${_W_MONTHS[s.busiestMonth.i]}.` : ''}</div>`);
 
             const maxH = Math.max(...s.hours, 1), peakH = s.hours.indexOf(maxH);
             add('clock', 260, () => `
@@ -415,13 +441,13 @@
                     <div class="ws-sub ws-in" style="--d:${(0.5 + H.length * 0.12).toFixed(2)}s">Someone has to fly the people home.</div>`);
             }
 
-            if (s.busiestDay && s.busiestDay.legs >= 3) {
+            if (s.busiestDay && s.busiestDay.legs >= 2) { // the day with the most block time; one leg isn't much of a day to show
                 const b = s.busiestDay;
                 add('busyday', 12, () => `
                     <div class="ws-kicker ws-in">Your busiest day</div>
                     <div class="ws-headline ws-in" style="--d:.1s">${_wFmtDate(b.date, true)}</div>
                     <div class="ws-chain">${b.stops.map((a, i) => `<div class="ws-stop ws-in" style="--d:${(0.4 + i * 0.22).toFixed(2)}s"><b>${_wApt(a)}</b><span>${_wPlace(a)}</span></div>`).join('<div class="ws-chain-link ws-in" style="--d:.3s"></div>')}</div>
-                    <div class="ws-sub ws-in" style="--d:${(0.6 + b.stops.length * 0.22).toFixed(2)}s">${b.legs} legs and ${_wHM(b.block)} of block in one day.</div>`);
+                    <div class="ws-sub ws-in" style="--d:${(0.6 + b.stops.length * 0.22).toFixed(2)}s">${_wHM(b.block)} of block over ${b.legs} legs in one day.</div>`);
             }
 
             if (s.streak.days >= 3) {

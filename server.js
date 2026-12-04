@@ -7468,11 +7468,11 @@ app.get('/api/demo/pilots/:pilotKey', (req, res) => {
 app.get('/api/pilots/by-token/:token', (req, res) => {
     const db = getDB();
     const token = req.params.token;
-    db.get(`SELECT pilot_key, name, base, role, shared_by FROM pilots WHERE token=?`, [token], (err, row) => {
+    db.get(`SELECT pilot_key, name, base, role, shared_by, wrapped_seen FROM pilots WHERE token=?`, [token], (err, row) => {
         if (err) return res.status(500).json({ error: err.message });
         if (!row) return res.status(404).json({ error: 'Invalid token' });
         db.run(`UPDATE pilots SET last_active=? WHERE token=?`, [new Date().toISOString(), token]);
-        res.json({ pilotKey: row.pilot_key, name: row.name, base: row.base, isViewer: row.role === 'viewer', sharedBy: row.shared_by || null });
+        res.json({ pilotKey: row.pilot_key, name: row.name, base: row.base, isViewer: row.role === 'viewer', sharedBy: row.shared_by || null, wrappedSeen: row.wrapped_seen || null });
     });
 });
 
@@ -7647,6 +7647,18 @@ const { computeWrappedStats, percentiles: wrappedPercentiles, crossings: wrapped
 const WRAPPED_OPENS = '2026-12-15';
 const WRAPPED_PREVIEW = new Set(['kyle']);
 const _wrappedCache = new Map(); // year -> { at, all }
+
+// The "Year in Review is ready" popup was answered (Open or Later), or the pilot opened Year in Review
+// after it went live: record it so the popup never shows again for this pilot, on any device.
+app.post('/api/wrapped/seen', (req, res) => {
+    const token = req.query.token || req.body?.token;
+    if (!token) return res.status(401).json({ error: 'Authentication required' });
+    getDB().run(`UPDATE pilots SET wrapped_seen=? WHERE token=? AND (role IS NULL OR role != 'viewer') AND pilot_key != 'admin'`,
+        [WRAPPED_OPENS.slice(0, 4), token], function (err) {
+            if (err) return res.status(500).json({ error: err.message });
+            res.json({ ok: this.changes > 0 });
+        });
+});
 const _wrappedHelpers = {
     localMs: (iso, apt) => _localAptMs(iso, apt),
     localParts(ms, apt) {

@@ -59,6 +59,7 @@
                         PILOT_NAMES[myViewerKey] = myViewerName;
                     } else {
                         myPilot = data.pilotKey;
+                        _wrappedSeenYear = data.wrappedSeen || null;
                     }
                     // Pilot registration into PILOT_KEYS/NAMES/HOME/ROLES/COLORS (and the
                     // matching pill-bar/sidebar DOM buttons) happens uniformly for every

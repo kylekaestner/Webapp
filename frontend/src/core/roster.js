@@ -88,6 +88,7 @@
                 openWrapped(); // fetches its own stats, needs nothing loadPilot loads
             } else {
                 loadPilot(defaultPilot);
+                setTimeout(maybeShowWrappedPopup, 1200); // after the first screen draws
             }
         });
 

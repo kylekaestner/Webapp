@@ -57,7 +57,7 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 ## Database schema
 
 ### `pilots`
-`id, pilot_key, name, base, home_airport, role, parser_type, airline_code, token, last_active, color, hidden_crew, friends_seeded, parser_warnings`
+`id, pilot_key, name, base, home_airport, role, parser_type, airline_code, token, last_active, color, hidden_crew, friends_seeded, parser_warnings, wrapped_seen`
 
 - `base` = airline domicile (LGA, STL, PHX, SUS) — where they report for work
 - `home_airport` = where they live (TUL, STL, PHX, SUS) — may differ for commuters
