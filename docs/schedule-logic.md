@@ -114,12 +114,12 @@ When a pilot arrives at their home city (distinct from their airline base): look
 
 | File | Parsers | `parser_type` |
 |---|---|---|
-| `parsers/ics.js` | `parseICS` (generic), `parseRosterBusterICS`, `parseDeltaMiCrewICS`, `parseAmericanICS`, `parseSouthwestICS`, `parseECrewICS` + `ECREW_IATA_ALIASES` | `ics`, `ics_rosterbuster`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `ics_ecrew`/`ics_scx` |
-| `parsers/csv.js` | `parseCSV` (Republic), `parseCSV_skywest` (old SkyWest CSV; SkyWest pilots upload .vcs now) | `csv_republic`, `csv_skywest` |
+| `parsers/ics.js` | `parseICS` (generic), `parseRosterBusterICS`, `parseDeltaMiCrewICS`, `parseAmericanICS`, `parseSouthwestICS`, `parseECrewICS` + `ECREW_IATA_ALIASES` | `ics`, `ics_rosterbuster`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `ics_ecrew` (Atlas), `ics_scx` (Sun Country) |
+| `parsers/csv.js` | `parseCSV` (Republic) | `csv_republic` |
 | `parsers/vcs.js` | `parseVCS_skywest` | `vcs_skywest` |
 | `parsers/cc.js` | `parseCcScheduleText` (NetJets CC month, pasted or OCR'd) | `manual_netjets` |
 | `parsers/time.js` | `localTZToUTC`, `_tzFormatter`, `formatICSDatetime`, `_reservesToBaseTime` (also used by server.js) | |
-| `parsers/index.js` | `autoDetectParser` (parser_type `other`) and re-exports of everything above | |
+| `parsers/index.js` | `autoDetectParser` (parser_type `other`; a RosterBuster feed always goes to RosterBuster, since the generic ICS parser reads any "XXX - YYY" summary as a flight) and re-exports | |
 
 Schedaero (`parseSchedaeroData`, `importSchedaeroEvents`) is still in server.js. Every parser is pinned by `tests/parsers.test.js`: made-up sample files in `tests/fixtures/parsers/` (never real schedules, the repo is public) with their full output in `golden.json`. After an intended parser change run `UPDATE_GOLDEN=1 npm test` and read the golden.json diff before committing. For a bigger change, also compare a few live feeds before and after (download them on the droplet into a scratch folder, never into the repo).
 

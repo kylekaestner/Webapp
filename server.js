@@ -87,7 +87,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 // ===== Schedule parsers (parsers/) =====
 const {
     parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, ECREW_IATA_ALIASES,
-    parseCSV, parseCSV_skywest, normalizeTime, parseBlockToMinutes, parseVCS_skywest, parseCcScheduleText, autoDetectParser,
+    parseCSV, normalizeTime, parseBlockToMinutes, parseVCS_skywest, parseCcScheduleText, autoDetectParser,
     formatICSDatetime, _tzFormatter, localTZToUTC, _reservesToBaseTime,
 } = require('./parsers');
 
@@ -1575,9 +1575,7 @@ async function _handlePilotUpload(req, res, db, pilotKey) {
             } else if (filename.endsWith('.vcs') || (filename.endsWith('.ics') && fileContent.includes('PRODID:SkyWest Inc SkedPlus+'))) {
                 events = parseVCS_skywest(fileContent);
             } else if (filename.endsWith('.csv')) {
-                events = parserType === 'csv_skywest'
-                    ? parseCSV_skywest(fileContent)
-                    : parseCSV(fileContent, airlineCode);
+                events = parseCSV(fileContent, airlineCode);
             } else {
                 return res.status(400).json({ error: 'Unsupported file type. Use .ics, .csv, or .vcs' });
             }
@@ -6796,7 +6794,7 @@ if (TEST) module.exports = {
     app,
     norm3Airport, sameAirport, aptKey,
     parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS,
-    parseCSV, parseCSV_skywest, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,
+    parseCSV, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,
     normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES,
     unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
     _njDepartedMs, _tfmsLegFlown, _tfmsLegFlownNear, _tfmsLegCancelled, _tfmsPlanFor,

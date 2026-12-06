@@ -17,7 +17,7 @@ function outputs() {
     const delta = P.parseDeltaMiCrewICS(read('delta-micrew.ics'));
     const deltaAtBase = JSON.parse(JSON.stringify(delta));
     P._reservesToBaseTime(deltaAtBase, 'ATL');
-    const vcs = read('skywest.vcs'), ics = read('rosterbuster.ics'), csv = read('skywest.csv'), gcsv = read('republic.csv');
+    const vcs = read('skywest.vcs'), ics = read('rosterbuster.ics'), gcsv = read('republic.csv');
     return {
         ics: P.parseICS(read('generic.ics')),
         rosterbuster: P.parseRosterBusterICS(ics),
@@ -28,7 +28,6 @@ function outputs() {
         ecrewNoCode: P.parseECrewICS(read('ecrew.ics')),
         csv: P.parseCSV(gcsv, 'RPA'),
         csvNoCode: P.parseCSV(gcsv, ''),
-        csvSkywest: P.parseCSV_skywest(csv),
         vcs: P.parseVCS_skywest(vcs),
         cc: P.parseCcScheduleText(read('cc-schedule.txt')),
         schedaero: P.parseSchedaeroData(JSON.parse(read('schedaero.json')).data),
@@ -37,7 +36,6 @@ function outputs() {
             vcs: P.autoDetectParser('s.vcs', vcs).parser,
             rosterbuster: P.autoDetectParser('s.ics', ics).parser,
             ics: P.autoDetectParser('s.ics', read('generic.ics')).parser,
-            csvSkywest: P.autoDetectParser('s.csv', csv).parser,
             csv: P.autoDetectParser('s.csv', gcsv).parser,
             none: P.autoDetectParser('s.txt', 'hello').parser,
         },
@@ -122,4 +120,14 @@ test('RosterBuster: trip numbers, deadhead, Z suffix dropped, reserve stands alo
     assert.equal(r.find(e => e.flightNumber === 'YY5678').tail, '');
     assert.equal(r.find(e => e.type === 'reserve').trip, null);
     assert.deepEqual(r.filter(e => e.type === 'flight').map(e => e.trip), ['1', '1', '1', '2', '2', '2', '3']);
+});
+
+test('auto-detect sends a RosterBuster feed to RosterBuster, even when the generic parser finds more', () => {
+    // The generic parser reads any "XXX - YYY" summary as a flight; on Drew's real feed it found 76 to RosterBuster's 56
+    const feed = read('rosterbuster.ics').replace('SUMMARY:Gym', 'SUMMARY:Shuttle STL - ORD hotel');
+    assert.ok(P.parseICS(feed).length > P.parseRosterBusterICS(feed).length, 'generic finds more here');
+    assert.equal(P.autoDetectParser('d.ics', feed).parser, 'ics_rosterbuster');
+    const noLegs = ['BEGIN:VCALENDAR', 'PRODID:-//Someone//RosterBuster Roster Processor//EN', 'END:VCALENDAR'].join('\r\n');
+    assert.equal(P.autoDetectParser('d.ics', noLegs).parser, 'ics_rosterbuster', 'a RosterBuster feed with no legs yet');
+    assert.equal(P.autoDetectParser('k.ics', read('generic.ics')).parser, 'ics');
 });

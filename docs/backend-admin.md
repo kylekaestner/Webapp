@@ -150,7 +150,7 @@ The `pilots` table (including `color`) is the **only** source of truth for every
 
 **A failed identity lookup never silently becomes admin.** `initIdentity()` retries a failed token lookup up to 3x (network error/5xx only, not a 4xx), and on total failure stops startup and shows `_showIdentityError()` instead of proceeding with `myPilot`/`myToken` left `null` (the same state the app treats as admin everywhere).
 
-**Known, deliberately out-of-scope remainders**: Hunter's `parser_type` is still wrong (`ics_scx`, should be `ics_ecrew` — his `airline_code` is already correct, so this never affected his real parsed schedule, only display); `PILOT_HOME_AIRPORTS` remains hardcoded by design; `join.html`'s own airline list is separate/shorter and untouched (new-pilot signup, not existing-pilot editing).
+**Known, deliberately out-of-scope remainders**: `PILOT_HOME_AIRPORTS` remains hardcoded by design; `join.html`'s own airline list is separate/shorter and untouched (new-pilot signup, not existing-pilot editing).
 
 Full three-places-duplicated-config story and the two security-hole discoveries: `CLAUDE_HISTORY.md § Pilot roster is fully DB-driven`.
 

@@ -855,56 +855,6 @@
    "blockMinutes": 60
   }
  ],
- "csvSkywest": [
-  {
-   "type": "flight",
-   "departureTime": "2027-01-05T08:15:00",
-   "arrivalTime": "2027-01-05T10:30:00",
-   "departureAirport": "SFO",
-   "arrivalAirport": "PHX",
-   "tail": "N222ZZ",
-   "flightNumber": "5501",
-   "dh": "",
-   "blockMinutes": 135
-  },
-  {
-   "type": "flight",
-   "departureTime": "2027-01-05T23:00:00",
-   "arrivalTime": "2027-01-06T00:40:00",
-   "departureAirport": "PHX",
-   "arrivalAirport": "SFO",
-   "tail": "N222ZZ",
-   "flightNumber": "5502",
-   "dh": "",
-   "blockMinutes": null
-  },
-  {
-   "type": "flight",
-   "departureTime": "2027-01-06T10:00:00",
-   "arrivalTime": "2027-01-06T12:30:00",
-   "departureAirport": "SFO",
-   "arrivalAirport": "BOI",
-   "tail": "",
-   "flightNumber": "5503",
-   "dh": true,
-   "blockMinutes": null
-  },
-  {
-   "type": "hard",
-   "departureTime": "2027-01-07T00:00:00"
-  },
-  {
-   "type": "flight",
-   "departureTime": "2027-01-08T12:00:00",
-   "arrivalTime": "2027-01-08T00:00:00",
-   "departureAirport": "BOI",
-   "arrivalAirport": "SFO",
-   "tail": "N222ZZ",
-   "flightNumber": "5504",
-   "dh": "",
-   "blockMinutes": null
-  }
- ],
  "vcs": [
   {
    "type": "flight",
@@ -1154,7 +1104,6 @@
   "vcs": "vcs_skywest",
   "rosterbuster": "ics_rosterbuster",
   "ics": "ics",
-  "csvSkywest": "csv_republic",
   "csv": "csv_republic",
   "none": null
  },

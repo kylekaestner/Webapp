@@ -119,7 +119,7 @@ Required columns: `DATE, DEP, ARR, DEPTIME, ARRTIME`. Optional: `TAIL, DH, FCVTA
 ### SkyWest Airlines — `parser_type: 'vcs_skywest'`
 SkyWest SkedPlus+ `.vcs` export (quoted-printable encoded). Parses day headers and flight leg lines from `DESCRIPTION`. Reserve types (RE2) mapped to `type: reserve`; training pairings (IOE, TRN, and similar prefixes) supported. Currently used by Logan and Ben.
 
-**`parser_type: 'csv_skywest'` is a separate, legacy parser for an older SkyWest CSV export format — the code (`parseCSV_skywest`, server.js) still exists, but no current pilot uses it and the admin dropdown no longer offers it as an option.** Flexible header matching: `FLIGHTDATE|DATE`, `DEPARTURE|DEP|ORIG`, `DESTINATION|ARR|DEST`, `DEP_TIME|DEPTIME`, `ARR_TIME|ARRTIME`, `AIRCRAFT|TAIL`, `DH|DUTY`.
+**The old SkyWest CSV parser (`csv_skywest`) was removed 2026-12-06: SkyWest pilots upload .vcs.**
 
 ### GoJet Airlines — `parser_type: 'ics_rosterbuster'`
 ICS subscription URL from RosterBuster, fetched on each sync. Currently used by Drew.
@@ -134,7 +134,7 @@ Both use the same underlying AIMS eCrew parser (`parseECrewICS`), parameterized 
 - **Ground transport** (GRND####): `type: ground`, stored for map location tracking only
 - **RAP / same-airport legs**: skipped
 
-Each airport's timezone is resolved from `airports.dat` for accurate UTC conversion of local leg times. Currently used by Brett (Sun Country) and Hunter (should be Atlas/`ics_ecrew`, but his profile is currently mis-set to `ics_scx` — a known, not-yet-fixed data entry error; his `airline_code` of `GTI` is already correct, only `parser_type` is wrong).
+Each airport's timezone is resolved from the airport database for accurate UTC conversion of local leg times. Used by Brett (Sun Country, `ics_scx`); Atlas pilots use `ics_ecrew`, same parser.
 
 ### Delta Air Lines (MiCrew) — `parser_type: 'ics_delta_micrew'`
 Currently used by Mark. See `CLAUDE.md` for the full parser detail (multi-day pairings in one `VEVENT`, deadhead/reserve detection, leg-line prefix letters).
@@ -226,7 +226,7 @@ Not exhaustive — see `server.js` for the full route list (airport lookups, ana
 | base | TEXT | Crew base (airline domicile) |
 | home_airport | TEXT | Where the pilot actually lives (may differ from base) |
 | role | TEXT | Optional cosmetic text (e.g. "Regional · STL"), **or** the literal string `'viewer'` marking a read-only guest account -- not a rank/seat designation |
-| parser_type | TEXT | `csv`, `csv_skywest`, `vcs_skywest`, `ics`, `ics_rosterbuster`, `ics_ecrew`, `ics_scx`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `schedaero`, `other` |
+| parser_type | TEXT | `csv_republic`, `vcs_skywest`, `ics`, `ics_rosterbuster`, `ics_ecrew`, `ics_scx`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `schedaero`, `other` |
 | airline_code | TEXT | IATA/ICAO airline code |
 | color | TEXT | Hex color for map/legend/avatar display |
 | token | TEXT | URL token for personalized bookmark — the sole auth mechanism, no passwords |
