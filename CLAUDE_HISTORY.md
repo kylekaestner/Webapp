@@ -472,3 +472,23 @@ Logan's SKW6497 flew LAX→SAT, then SAT→LAX the same day. SAT→LAX parked at
 ## Same-number legs: evidence must postdate the leg (2026-12-06)
 
 Kyle asked for the lasting fix to same-number legs, after Logan's 6497 and his own SJJ turns where the jet never shuts down. The per-callsign parked and airborne state is still kept, but every reader now asks whether the evidence is about this leg. A park counts only if it came after the leg's departure, and an airborne sighting only if it's no earlier than 90 min before it. A leg about to depart clears an older park from any origin. Considered and set aside: a per-run log of every takeoff. It would need its own table and new answers on both ends, and the time rule covers the same cases with far less change to core tracking.
+
+## Node 18 → 24 on the droplet (2026-12-06)
+
+Kyle asked for it after a question about whether Node needed updating. Node 18, Ubuntu's package, had been out of support since April 2025. Local development and `npm test` (which needs Node 22+) were already on 24.
+
+What was done:
+- Added the NodeSource apt repository (`/etc/apt/sources.list.d/nodesource.list`, key in `/etc/apt/keyrings/nodesource.gpg`).
+- Removed Ubuntu's `nodejs`, `npm`, `libnode-dev` and `nodejs-doc`, and installed `nodejs` 24.23.0, which includes npm 11.
+- Rebuilt `sqlite3`. It uses N-API anyway. The Node 18 build is saved at `/root/node_sqlite3.node.node18.bak`.
+- pm2 lives in `/usr/local` and was untouched.
+
+**`pm2 update` hung after stopping the old daemon**, so the server was down about 3 minutes, 17:27–17:31Z, with Brian airborne. It was recovered by killing the stuck update and running `pm2 resurrect`. Next time use `pm2 kill && pm2 resurrect` (or `pm2 restart dispatch`) instead of `pm2 update`.
+
+Rollback:
+1. Remove `nodejs` and the NodeSource list.
+2. `apt install nodejs npm` to get Ubuntu's 18.
+3. Put the saved sqlite3 build back, or run `npm rebuild sqlite3`.
+4. `pm2 kill && pm2 resurrect`.
+
+Memory was 357 MB just after the restart, against about 280 MB on 18. Watch it.
