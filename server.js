@@ -1901,6 +1901,11 @@ function sameAirport(a, b) {
 function _tfmsLegArrived(t) { return !!(t && (t.arrivedAt || (t.timeOfArrival && t.timeOfArrivalEstimated === false))); }
 function _tfmsLegFlown(t) { return !!(t && (t.departedAt || t.tracked || _tfmsLegArrived(t))); }
 function _tfmsLegCancelled(t) { return !!(t && t.cancelled && !_tfmsLegFlown(t)); }
+// Flown, and the TFMS entry is this leg's own flight: a city pair's entry can hold an older flight for days
+// (research retention), and a dead plan today mustn't look flown because the route flew last week.
+function _tfmsLegFlownNear(t, depMs) {
+    return _tfmsLegFlown(t) && (depMs == null || t.scheduledDepMs == null || Math.abs(t.scheduledDepMs - depMs) <= 6 * 3600000);
+}
 
 // The TFMS plan for a leg: same airports, closest departure. A tail can hold one under its EJA
 // callsign and one under its N-number. Shared by the leg creator and the Lookup so they agree.
@@ -2102,6 +2107,8 @@ function _netjetsUpcomingChain(legs, tfmsLegTimes, movedRe, rows = [], now = Dat
 // same-departure tolerance.
 function _netjetsTailElsewhere(chain, origin, depMs) {
     const stops = chain.stops;
+    // The start is always real: the last leg that flew, the tail's last FAA-seen position, or the start
+    // airport the pilot was briefed (used only when something is filed from it, _njChainStart).
     if (!stops.length || depMs < stops[0].fromMs) return null;
     const at = ms => [...stops].reverse().find(s => s.fromMs <= ms)?.airport;
     const where = at(depMs);
@@ -2153,7 +2160,7 @@ function resolveNetjetsLegsForDisplay(allLegs, tfmsLegTimes) {
 
         if (dest) {
             const destDepartedMs = confirmedDepartureByOrigin.get(dest);
-            if (destDepartedMs != null && depMs >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlown(legTimes) && !upcomingChain.legs.has(leg)) { // same as the poller's filter
+            if (destDepartedMs != null && depMs >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlownNear(legTimes, leg.scheduledDepMs) && !upcomingChain.legs.has(leg)) { // same as the poller's filter
                 out.push({ origin, dest, depTime, flightState, status: 'filtered', reason: `tail already really left ${dest} before this` });
                 continue;
             }
@@ -6064,7 +6071,7 @@ async function _netjetsLegCreationPass(db, onDutyList) {
                 // A leg TFMS saw really fly (departure, radar track or arrival) is never stale: TFDM can lag
                 // at AT_STAND after the jet leaves, and once it moves it's no longer on the upcoming chain.
                 // Mack's EJA22 HPN->BOS (12/6, departed 15:56Z, tracked) was hidden as it took off this way.
-                if (destDepartedMs != null && new Date(depTime).getTime() >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlown(legTimes) && !upcomingChain.legs.has(leg)) {
+                if (destDepartedMs != null && new Date(depTime).getTime() >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlownNear(legTimes, leg.scheduledDepMs) && !upcomingChain.legs.has(leg)) {
                     const skipKey = `${cs}|${origin}>${dest}@${depTime}`;
                     if (!_njFilterLogged.has(skipKey)) {
                         _njFilterLogged.add(skipKey);
@@ -6146,7 +6153,7 @@ async function _netjetsLegCreationPass(db, onDutyList) {
             // Any leg, not only in-advance ones: a TFDM plan that never moved is just as dead. Mack's EJA22
             // HOU->ADS (12/1 14:00Z, never flew) was created on 12/5 from restored TFDM data and showed as
             // his first leg. Real movement on either feed keeps it.
-            const neverMoved = !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlown(legTimes);
+            const neverMoved = !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlownNear(legTimes, leg.scheduledDepMs);
             const staleInAdvance = neverMoved && Date.now() - new Date(depTime).getTime() > 3 * 60 * 60 * 1000;
             if (!row && staleInAdvance) continue;
 
