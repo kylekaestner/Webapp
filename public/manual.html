@@ -73,6 +73,7 @@
         <option value="map">Route Map</option>
         <option value="crossings">Location Overlap</option>
         <option value="crew-intel">Crew Intel</option>
+        <option value="wrapped">Year in Review</option>
         <option value="upload">Uploading Schedules</option>
         <option value="manual-flight">Adding Flights Manually</option>
         <option value="netjets">NetJets (Beta)</option>
@@ -99,6 +100,7 @@
         <a class="nav-link" onclick="jumpTo('map')">Route Map</a>
         <a class="nav-link" onclick="jumpTo('crossings')">Location Overlap</a>
         <a class="nav-link" onclick="jumpTo('crew-intel')">Crew Intel</a>
+        <a class="nav-link" onclick="jumpTo('wrapped')">Year in Review</a>
 
         <div class="nav-group-label">Managing Data</div>
         <a class="nav-link" onclick="jumpTo('upload')">Uploading Schedules</a>
@@ -357,7 +359,7 @@
                 <li><strong>List view</strong> (default) — upcoming off days in chronological order, grouped by date. Days where every selected pilot is off are highlighted in gold with an ALL badge.</li>
                 <li><strong>Calendar view</strong> — a monthly grid. Each cell shows colored name pills for pilots who are off that day. Amber cells mean all selected pilots are off; green cells mean most are off. Tap any cell to see a per-pilot status breakdown. Month navigation in calendar view is independent of the main calendar month.</li>
             </ul>
-            <p>A warning banner appears if any selected pilot has no schedule loaded yet — their off days will be missing from the results.</p>
+            <p>A warning appears when a selected pilot's schedule ends more than a week before the rest of the crew's, usually because they haven't uploaded next month yet. Their off days past that point are missing from the results. NetJets pilots and corporate accounts that sync on their own aren't flagged.</p>
         </section>
 
         <hr class="section-divider">
@@ -414,6 +416,38 @@
             <div class="callout callout-zinc">
                 City and state names are shown on each airport card and in the detail view header — pulled from the same global airport database the rest of the app uses, so they work for international airports too.
             </div>
+        </section>
+
+        <hr class="section-divider">
+
+        <!-- YEAR IN REVIEW -->
+        <section id="wrapped" class="prose">
+            <p class="text-[11px] font-black uppercase tracking-widest text-blue-500 mb-2">Views</p>
+            <h2>Year in Review</h2>
+            <p>Your year of flying as a short story: hours, routes, places, layovers and more. It opens for every pilot on <strong>December 15</strong>. The first time you open the app from then on, a popup asks if you want to see it. Tap <strong>Open</strong>, or <strong>Later</strong> to save it. Either way it won't ask again, on any device. You can open it any time from your Profile with <strong>✦ Year in Review</strong>.</p>
+
+            <h3>What's in it</h3>
+            <ul>
+                <li>Block hours, legs and distance flown, and a map of every route</li>
+                <li>Airports and states or countries visited, and your most-flown route</li>
+                <li>Month by month, with your busiest month (the most block time)</li>
+                <li>What time of day and which weekdays you fly, early starts and late nights, holidays worked</li>
+                <li>Your busiest day (the most block time in one day), longest streak and nights away</li>
+                <li>Favorite layover cities, crossed paths with friends, longest and shortest leg, the aircraft you flew</li>
+            </ul>
+            <p>A slide only shows when it has something to say. A badge like "More hours than 70% of CrewSync pilots" appears only when you rank in the top half. Nobody sees anyone else's numbers.</p>
+
+            <h3>What counts</h3>
+            <p>Only flights that have already happened, as worked legs. Deadheads and commutes get a slide of their own and aren't in your totals. Personal flights aren't counted. The numbers keep growing until December 31, so opening it again later in the month picks up what you've flown since.</p>
+
+            <h3>Getting around</h3>
+            <ul>
+                <li>Tap the right side or use the arrow keys to go forward, the left side to go back</li>
+                <li>The theme button switches between Aurora, Cockpit and Boarding Pass</li>
+                <li>The speaker button mutes the music</li>
+                <li>The last slide has <strong>Replay</strong> and <strong>Share</strong></li>
+            </ul>
+            <div class="callout callout-zinc">View-only guests don't get a Year in Review.</div>
         </section>
 
         <hr class="section-divider">
@@ -500,6 +534,7 @@
                 <li>After that, upload each new CC month with the Upload button</li>
                 <li>To change any of this later, or if you skipped it, open your Profile, then <strong>My Info → Edit</strong>. Your airline is under <strong>Airline / Operator</strong> and your schedule is under <strong>Duty Rotation</strong></li>
             </ul>
+            <p>On a CC schedule, each day's code decides how it counts. Tour codes (X, X1–X9, R, I) are tour days. Training, travel and office days are working days but not tour days, and show as TRAINING, TRAVEL or OFFICE. PTO, vacation, sick, leaves and OFF count as days off. Tap a day to see what its code means.</p>
             <p>Your duty days then show as <span class="chip" style="background:rgba(129,140,248,.15);color:#a5b4fc">ON TOUR</span> on the calendar. A CC pilot's days only appear for months that have been uploaded. The app reminds you when a month is missing: next month's from the 23rd on, and the current month's if it was never uploaded.</p>
 
             <h3>Starting a tour</h3>
@@ -509,7 +544,9 @@
             <ul>
                 <li>Legs usually show up the evening before, once NetJets files them</li>
                 <li>A leg shows its planned time until it flies, then takes the real departure and arrival times</li>
-                <li>A plan that's cancelled or never flown leaves your schedule, and it comes back if the aircraft really flies it</li>
+                <li>A plan that's cancelled or never flown leaves your schedule, and it comes back if the aircraft really flies it. NetJets sometimes cancels a plan minutes before the jet leaves anyway, so a leg can briefly disappear and come back at takeoff</li>
+                <li>Your tail shows on the list and in the day detail</li>
+                <li>Airports always show as 3 letters (JWN, not KJWN). A few are stored with the K because the 3-letter code is another airport abroad, but you'll only see that on the Lookup page and in Edit Flight</li>
                 <li>A leg you edit stays the way you left it, and a leg you delete stays off your schedule</li>
             </ul>
 
@@ -520,7 +557,9 @@
                 <li><strong>Leaving this aircraft?</strong> — Pick your last leg on the tail. Later legs leave your schedule. Choose <strong>Staying on this aircraft</strong> to undo it</li>
                 <li><strong>＋ Extend 1 day</strong> — Adds a day to the end of the tour. <strong>Undo</strong> removes it</li>
                 <li><strong>Log the commute/deadhead</strong> — Opens Add Flight as a Commute, with your starting airport filled in as the arrival</li>
+                <li><strong>Reset</strong> — Clears the tour's tail. Legs not yet flown come off the schedule. Saving the same tail again brings them back</li>
             </ul>
+            <p>Your admin can do any of this for you, and can set your rotation, CC program or tail from the Admin Panel.</p>
 
             <h3>Getting to and from the jet</h3>
             <p>Airline flights to and from your aircraft aren't tracked, so log them as Commute flights if you want them to show. If you don't log one, Crossings and the map assume you're home starting 3 hours after your last leg on the tour's final day.</p>
@@ -580,8 +619,14 @@
             <h3>iOS PWA and link persistence</h3>
             <p>When you install the app to your home screen on iOS, Safari strips the <code class="text-xs bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-300">?u=</code> token from the URL. The app handles this automatically — it saves your token to local storage on your first visit, so opening from the home screen still signs you in.</p>
 
-            <h3>Sharing with viewers</h3>
-            <p>View-only guests have their own links with read-only access. They can see the pilots an admin has connected them with, but can't upload or add flights. Admins create viewers in the Admin Panel.</p>
+            <h3>Sharing your schedule with family and friends</h3>
+            <p>Open your Profile, then <strong>Share My Schedule</strong>. Pick how they know you, enter their first name, and tap <strong>Create View-Only Link</strong>, then send them the link. The account is named after them and you, like "Linda (Mack's Mom)".</p>
+            <ul>
+                <li>They see your schedule and where you are, and can't change anything</li>
+                <li>They can ask to see other pilots they know by typing the pilot's full name. That pilot has to approve</li>
+                <li>Copy the link again or <strong>Revoke</strong> it from the same place. A revoked link stops working right away</li>
+            </ul>
+            <p>Admins can also create view-only guests in the Admin Panel and connect them to pilots.</p>
         </section>
 
         <hr class="section-divider">

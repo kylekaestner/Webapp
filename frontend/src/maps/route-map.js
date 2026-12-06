@@ -467,7 +467,6 @@
             });
 
             // Current position pin
-            const home = PILOT_HOME[currentPilot] || null;
             const allFlightsSorted = allFlights.slice().sort((a, b) => (flightUTCTime(a.departureTime, a.departureAirport) || new Date(a.departureTime)) - (flightUTCTime(b.departureTime, b.departureAirport) || new Date(b.departureTime)));
             const isAirborne = allFlightsSorted.some(f => {
                 const d = flightUTCTime(f.departureTime, f.departureAirport);
@@ -493,80 +492,13 @@
                         popupExtra = `<div style="font-size:11px;color:#94a3b8;margin-top:2px">Departed — tracking live</div>`;
                     }
                 } else {
-                    const completedFlights = allFlightsSorted.filter(f => {
-                        const cs = deriveCallsign(f, currentPilot);
-                        const a = flightUTCTime(f.arrivalTime, f.arrivalAirport);
-                        if (_isLandedEarly(cs, a?.getTime())) return true;
-                        const d = flightUTCTime(f.departureTime, f.departureAirport);
-                        if (d && d > now) return false; // hasn't departed yet — can't be completed
-                        return a && a <= now;
-                    });
-                    const lastFlight = completedFlights.length > 0 ? completedFlights[completedFlights.length - 1] : null;
-                    const lastArrival = lastFlight ? lastFlight.arrivalAirport : null;
-
-                    // Check for an active away block — takes priority over flight-based guess.
-                    // Guards against turns: if a departure from the away airport already occurred
-                    // after the away block started, the pilot has left and we skip it.
-                    const activeAway = segments
-                        .filter(s => s.type === 'away' && s.arrivalAirport && !isHomeOrBase(s.arrivalAirport, currentPilot))
-                        .sort((a, b) => new Date(b.departureTime) - new Date(a.departureTime))
-                        .find(s => {
-                            const start = new Date(s.departureTime);
-                            if (isNaN(start) || start > now) return false;
-                            if (s.arrivalTime) {
-                                const end = new Date(s.arrivalTime);
-                                if (isNaN(end) || end <= now) return false;
-                            } else {
-                                const dayEnd = new Date(start);
-                                dayEnd.setDate(dayEnd.getDate() + 1);
-                                if (now >= dayEnd) return false;
-                            }
-                            // If a flight already departed from this airport after the away started, pilot has left
-                            const awayAirport = s.arrivalAirport.toUpperCase();
-                            return !allFlightsSorted.some(f => {
-                                if (!f.departureAirport || f.departureAirport.toUpperCase() !== awayAirport) return false;
-                                const depTime = flightUTCTime(f.departureTime, f.departureAirport);
-                                return depTime && depTime > start && depTime <= now;
-                            });
-                        });
-
-                    if (activeAway) {
-                        locationCode = activeAway.arrivalAirport;
-                        isAtHome = false;
-                        label = locationCode;
-                        popupExtra = `<div style="font-size:12px;color:#c4b5fd">${locationCode} · Overnight</div>`;
-                    } else if (_netjetsOffDutyHome(currentPilot)) {
-                        // NetJets off duty -- auto-commuted home after the tour's last leg
-                        locationCode = _netjetsOffDutyHome(currentPilot);
-                        isAtHome = true;
-                        label = 'Home';
-                        popupExtra = `<div style="font-size:12px;color:#c4b5fd">${locationCode} · Home</div>`;
-                    } else {
-                        // Only trust lastArrival if it landed within the last 36 hours; older = assume pilot went home
-                        const recentEnough = lastFlight && (now - new Date(lastFlight.arrivalTime)) < 36 * 60 * 60 * 1000;
-                        const atHome = isHomeAirport(lastArrival, currentPilot);
-                        isAtHome = !recentEnough || !lastArrival || atHome;
-                        locationCode = (recentEnough && lastArrival && !atHome) ? lastArrival : home;
+                    // Same logic as the day map's pins (_pilotHereNow, day-map.js), so the two always agree.
+                    const here = _pilotHereNow(currentPilot, now);
+                    if (here && !here.airborne) {
+                        locationCode = here.code;
+                        isAtHome = here.label === 'Home';
                         label = isAtHome ? 'Home' : locationCode;
-                        popupExtra = `<div style="font-size:12px;color:#c4b5fd">${locationCode}${isAtHome ? ' · Home' : ' · Overnight'}</div>`;
-
-                        // Reserve at a non-home airport means the pilot is at their base, not home.
-                        // The away-block logic skips base airports, so handle it here.
-                        if (isAtHome) {
-                            const recentReserve = segments
-                                .filter(s => s.type === 'reserve' && s.departureAirport)
-                                .sort((a, b) => new Date(b.departureTime) - new Date(a.departureTime))
-                                .find(s => {
-                                    const start = new Date(s.departureTime);
-                                    return !isNaN(start) && start <= now && (now - start) < 48 * 60 * 60 * 1000;
-                                });
-                            if (recentReserve && !isHomeAirport(recentReserve.departureAirport, currentPilot)) {
-                                locationCode = normApt(recentReserve.departureAirport);
-                                isAtHome = false;
-                                label = locationCode;
-                                popupExtra = `<div style="font-size:12px;color:#c4b5fd">${locationCode} · At base</div>`;
-                            }
-                        }
+                        popupExtra = `<div style="font-size:12px;color:#c4b5fd">${aptLabel(locationCode, currentPilot)} · ${here.label}</div>`;
                     }
                 }
 

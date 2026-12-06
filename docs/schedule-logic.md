@@ -57,9 +57,11 @@ This section documents non-obvious behaviors already implemented. Check here bef
 
 **ADS-B fallback sources**: `api.adsb.lol` and `opendata.adsb.fi` (same readsb v2 format, no key). `api.airplanes.live` was dropped because it 403s every request until a project registers by email.
 
-### "Here Now" / pilot location pins (`renderDayMap`)
+### "Here Now" / pilot location pins (`_pilotHereNow`)
 
-Priority order (numbered comments `// ── N. ──` in `renderDayMap()`, frontend/src/maps/day-map.js):
+One function, `_pilotHereNow(pilotKey, now, segs, isActive)` in frontend/src/maps/day-map.js, places every here-now pin: the day map's crew pins and the Route Map's single-pilot pin. Until 12/6 the Route Map had its own older copy, which sent anyone home 36h after their last landing: James at NetJets training in CMH showed ISP there and CMH on the day map. It returns `{ airborne: true }`, `{ code, label }` or null. `segs` defaults to `_hereNowSegs(pilotKey)` (pilotsCache, cancelled legs dropped, camelCase). `isActive` is the in-the-air test: the day map passes its `_legState` check (it needs that render's live evidence), and the default is `isFlightStillActive()`. The Route Map keeps its own airborne branch (a dot at the departure airport until ADS-B takes over).
+
+Priority order (numbered comments `// ── N. ──` in `_pilotHereNow()`):
 1. **Live ADS-B / SWIM / STDDS** — `_legState(...).state === 'active'` for any of the day's flights → in-air, skip everything below.
 2. **Active reserve period** — shown at the reserve airport, *unless* a completed flight to a different, non-reserve airport landed after the reserve began (`wentHomeDuringReserve`).
 3. **Reserve ended recently (≤36h ago)** — if the next work segment from that airport departs within 30h, stay anchored there; otherwise fall through.

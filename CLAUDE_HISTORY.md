@@ -460,3 +460,7 @@ Kyle's rules from this review: never regenerate existing login links, keep the r
 Kyle copied Mack's December CC schedule to Brian (pilot_cc_schedule_day rows, by hand) and asked that admin be able to edit NetJets schedules. The server routes already allowed admin, but the rotation picker only lived in the signed-in pilot's My Info screen. The admin panel now opens a NetJets-only version of it for any pilot.
 
 The same evening Brian's tour (EJA23) was saved, reset or re-saved, and saved again. Tomorrow's CHS→PHL and PHL→MDT ended up both complete and cancelled from the close-out, which the poller never revisits; re-saving a tail now brings them back. BDL→CHS and MDT→ERI were never added at all: the in-advance chain picked its start by scheduled time, and TFDM's stale 17:00Z for RSW→BDL (really 20:06Z) put APF→RSW last, so the chain started at RSW and stopped. Both chain functions now rank by real departure time (`_njDepartedMs()`).
+
+## One here-now rule for both maps (2026-12-06)
+
+James, at NetJets training in Columbus (logged ISP->JFK->CMH on 12/1, deadhead CMH->MCO on 12/9), showed CMH on the day map but ISP on his Route Map. The Route Map's pin was an older copy of the location logic: it trusted the last arrival for 36h, then assumed home. The day map follows the later rule (stay where you landed until the next logged flight). The day map's logic moved into `_pilotHereNow()`, and the Route Map calls it, so the two can't drift again. The server's `/here-now` debug endpoint is still a separate copy.

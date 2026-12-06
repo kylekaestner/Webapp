@@ -493,7 +493,7 @@
             const tourStart = _netjetsTourModalDate;
             const statusEl = document.getElementById('netjets-tour-modal-status');
             if (!tourStart) return;
-            const ok = await showConfirm('Reset this tour?', 'This clears the saved tail and starting airport for this tour. Any leg already tracked stays on the schedule, just marked complete.', { label: 'Reset' });
+            const ok = await showConfirm('Reset this tour?', 'This clears the saved tail and starting airport for this tour. Legs already flown stay, marked complete. Legs not yet flown come off the schedule, and saving the same tail again brings them back.', { label: 'Reset' });
             if (!ok) return;
             statusEl.textContent = 'Resetting…';
             try {

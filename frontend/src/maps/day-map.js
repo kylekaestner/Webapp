@@ -144,6 +144,232 @@
             }
         }
 
+        // Where a pilot is right now, for the here-now pins on the day map and the Route Map, so the two
+        // always agree (they were separate copies: James at CMH training showed ISP on the Route Map, which
+        // still assumed home 36h after the last landing). Returns { airborne: true }, { code, label } or null.
+        // Priority order: docs/schedule-logic.md "Here Now". segs: _hereNowSegs() shape.
+        function _hereNowSegs(pilotKey) {
+            const data = pilotsCache[pilotKey];
+            if (!data || !data.segments) return null;
+            return data.segments
+                .filter(seg => !seg.auto_leg_cancelled)
+                .map(seg => ({
+                    id: seg.id, type: seg.type,
+                    departureTime: seg.departure_time, arrivalTime: seg.arrival_time,
+                    departureAirport: seg.departure_airport, arrivalAirport: seg.arrival_airport,
+                    tail: seg.tail || '', flightNumber: seg.flight_number || '',
+                    dh: seg.is_dh ? true : false, blockMinutes: seg.block_minutes || null,
+                    trip: seg.trip || null
+                }));
+        }
+        // isActive(f, depUTC, arrUTC, callsign): is this flight in the air now. The day map passes its own
+        // _legState check (it needs that render's live evidence); anything else gets isFlightStillActive().
+        function _pilotHereNow(pilotKey, now2 = new Date(), segs = _hereNowSegs(pilotKey), isActive = null) {
+            if (!segs) return null;
+            isActive = isActive || ((f, d, a, cs) => isFlightStillActive(d?.getTime(), a?.getTime(), now2.getTime(), cs, f.departureAirport));
+            const homeCode = PILOT_HOME[pilotKey] || null;
+            // Raw date strings, two days each side: wide enough for UTC/local skew and the longest
+            // flight, and it skips running the leg-state check on a pilot's whole history.
+            const _airborneFrom = new Date(now2.getTime() - 2 * 86400000).toISOString().slice(0, 10);
+            const _airborneTo = new Date(now2.getTime() + 2 * 86400000).toISOString().slice(0, 10);
+
+            const pilotFlights = segs
+                .filter(s => s.type === 'flight' && s.departureTime && s.arrivalTime)
+                .sort((a, b) => (flightUTCTime(a.departureTime, a.departureAirport) || new Date(a.departureTime)) - (flightUTCTime(b.departureTime, b.departureAirport) || new Date(b.departureTime)));
+
+
+            // ── 1. Airborne — live tracking handles position, no static dot ──
+            const isAirborne = pilotFlights.some(f => {
+                const depDay = f.departureTime.slice(0, 10);
+                if (depDay < _airborneFrom || depDay > _airborneTo) return false;
+                const d = flightUTCTime(f.departureTime, f.departureAirport);
+                const a = flightUTCTime(f.arrivalTime, f.arrivalAirport);
+                const cs = deriveCallsign(f, pilotKey);
+                const _earlyHere = _isLandedEarly(cs, a?.getTime());
+                if (_earlyHere) return false;
+                return isActive(f, d, a, cs);
+            });
+            if (isAirborne) return { airborne: true };
+
+            // ── 2. Active reserve period ──
+            const activeReserve = segs.find(s => {
+                if (s.type !== 'reserve' || !s.departureAirport) return false;
+                const start = flightUTCTime(s.departureTime, s.departureAirport);
+                const end   = s.arrivalTime ? flightUTCTime(s.arrivalTime, s.arrivalAirport || s.departureAirport) : null;
+                return start && start <= now2 && (!end || now2 <= end);
+            });
+            if (activeReserve) {
+                // Suppress only if the pilot completed a flight to a non-reserve airport
+                // AFTER the reserve began — meaning they went home during the reserve window.
+                const reserveBase = activeReserve.departureAirport?.toUpperCase();
+                const reserveStart = flightUTCTime(activeReserve.departureTime, activeReserve.departureAirport);
+                const wentHomeDuringReserve = reserveStart && pilotFlights.some(f => {
+                    if (f.trip === 'PERSONAL') return false;
+                    const arr = f.arrivalTime ? flightUTCTime(f.arrivalTime, f.arrivalAirport) : null;
+                    if (!arr || arr > now2 || arr < reserveStart) return false;
+                    const arrApt = f.arrivalAirport?.toUpperCase();
+                    return arrApt && arrApt !== reserveBase;
+                });
+                if (!wentHomeDuringReserve) { return { code: activeReserve.departureAirport, label: 'Reserve' }; }
+            }
+
+            // ── 3. Reserve ended recently — overnight if more work at same airport ──
+            // Use a 36h window instead of date comparison to avoid UTC-vs-local timezone skew.
+            const todayEndedReserve = segs.find(s => {
+                if (s.type !== 'reserve' || !s.departureAirport) return false;
+                const end = s.arrivalTime ? flightUTCTime(s.arrivalTime, s.arrivalAirport || s.departureAirport) : null;
+                if (!end || end > now2) return false;
+                return (now2 - end) < 36 * 60 * 60 * 1000;
+            });
+            if (todayEndedReserve) {
+                const apt = todayEndedReserve.departureAirport.toUpperCase();
+                // Only anchor to the reserve airport if the next departure (flight or reserve) from
+                // there is within 30h — otherwise the pilot has had time to commute home.
+                const nextWorkSeg = segs.find(s => {
+                    if (s.type !== 'flight' && s.type !== 'reserve') return false;
+                    if (s.departureAirport?.toUpperCase() !== apt) return false;
+                    const dep = flightUTCTime(s.departureTime, s.departureAirport);
+                    return dep && dep > now2 && (dep - now2) < 30 * 60 * 60 * 1000;
+                });
+                if (nextWorkSeg) {
+                    const label = nextWorkSeg.type === 'reserve' ? 'Reserve' : 'Overnight';
+                    return { code: todayEndedReserve.departureAirport, label: label };
+                }
+            }
+
+            // ── 4. Active AWAY segment (manually entered — trusted as authoritative) ──
+            // Used by corporate pilots for multi-day trips; also airline pilots who enter them.
+            const activeAway = segs
+                .filter(s => s.type === 'away' && s.arrivalAirport && !isHomeOrBase(s.arrivalAirport, pilotKey))
+                .sort((a, b) => new Date(b.departureTime) - new Date(a.departureTime))
+                .find(s => {
+                    const start = new Date(s.departureTime);
+                    if (isNaN(start) || start > now2) return false;
+                    if (s.arrivalTime) {
+                        const end = new Date(s.arrivalTime);
+                        if (isNaN(end) || end <= now2) return false;
+                    } else {
+                        const dayEnd = new Date(start);
+                        dayEnd.setDate(dayEnd.getDate() + 1);
+                        if (now2 >= dayEnd) return false;
+                    }
+                    // Skip if a scheduled flight already departed from this airport during the away period
+                    const awayApt = s.arrivalAirport.toUpperCase();
+                    return !pilotFlights.some(f => {
+                        if (f.departureAirport?.toUpperCase() !== awayApt) return false;
+                        const dep = flightUTCTime(f.departureTime, f.departureAirport);
+                        return dep && dep > start && dep <= now2;
+                    });
+                });
+            if (activeAway) { return { code: activeAway.arrivalAirport, label: 'Overnight' }; }
+
+            // ── 4b. NetJets off duty — auto-commuted home after the tour's last leg ──
+            const njHome = _netjetsOffDutyHome(pilotKey);
+            if (njHome) { return { code: njHome, label: 'Home' }; }
+
+            // ── 5. Infer location from flight history ──
+            const completedFlights = pilotFlights.filter(f => {
+                const cs = deriveCallsign(f, pilotKey);
+                const a = flightUTCTime(f.arrivalTime, f.arrivalAirport);
+                if (_isLandedEarly(cs, a?.getTime())) return true;
+                const d = flightUTCTime(f.departureTime, f.departureAirport);
+                if (d && d > now2) return false; // hasn't departed yet — can't be completed
+                return a && a <= now2;
+            });
+            let lastFlight     = completedFlights[completedFlights.length - 1] || null;
+            let lastArrival    = lastFlight?.arrivalAirport?.toUpperCase() || null;
+            let lastArrUTC     = lastFlight ? flightUTCTime(lastFlight.arrivalTime, lastFlight.arrivalAirport) : null;
+            // Mirrors lastFlight's arrivalTime/arrivalAirport for the sameLocalDay check below — kept
+            // separate from lastFlight itself since a reserve-sourced anchor (just below) isn't a
+            // flight object and nextDepFromHere's "sameLocalDay" comparison just needs these two fields.
+            let lastArrivalTimeStr = lastFlight?.arrivalTime || null;
+            let lastArrivalAptStr  = lastFlight?.arrivalAirport || null;
+
+            // A reserve shift is always sat at base (departure_airport === base, no travel implied),
+            // so an already-ended reserve block is just as good an anchor for "last known location"
+            // as a completed flight's arrival — and if it's MORE recent than the last flight arrival,
+            // it must win. Without this, a pilot who hasn't flown in a while but has worked reserve
+            // shifts since (e.g. Logan: last real flight arrival was 11 days ago at a city that isn't
+            // even his base anymore, but he's since sat two reserve shifts at his current base) stays
+            // pinned at that stale, long-past flight arrival forever. Step 3 above already handles a
+            // reserve that ended within the last 36h; this covers one that ended longer ago than that
+            // but still more recently than any logged flight.
+            const lastEndedReserve = segs
+                .filter(s => s.type === 'reserve' && s.departureAirport)
+                .map(s => ({ s, end: s.arrivalTime ? flightUTCTime(s.arrivalTime, s.arrivalAirport || s.departureAirport) : null }))
+                .filter(x => x.end && x.end <= now2)
+                .sort((a, b) => b.end - a.end)[0] || null;
+            if (lastEndedReserve && (!lastArrUTC || lastEndedReserve.end > lastArrUTC)) {
+                lastFlight = null; // no corresponding "flight" object — nextDepFromHere/midTrip below handle this
+                lastArrival = lastEndedReserve.s.departureAirport.toUpperCase();
+                lastArrUTC = lastEndedReserve.end;
+                lastArrivalTimeStr = lastEndedReserve.s.arrivalTime;
+                lastArrivalAptStr = lastEndedReserve.s.arrivalAirport || lastEndedReserve.s.departureAirport;
+            }
+
+            const atHome = isHomeAirport(lastArrival, pilotKey);
+            const atBase = !!lastArrival && (isBaseAirport(lastArrival, pilotKey) || sameApt(lastArrival, pilotBaseAt(pilotKey, lastArrivalTimeStr)));
+
+            // The pilot's next flight, if it leaves the last arrival airport. One leaving anywhere
+            // else means they aren't waiting here, however soon they next depart from here.
+            const nextFlight = lastArrival ? pilotFlights.find(f => {
+                const dep = flightUTCTime(f.departureTime, f.departureAirport);
+                return dep && dep > now2;
+            }) : null;
+            const nextDepFromHere = nextFlight?.departureAirport?.toUpperCase() === lastArrival ? nextFlight : null;
+            const nextDepUTC = nextDepFromHere ? flightUTCTime(nextDepFromHere.departureTime, nextDepFromHere.departureAirport) : null;
+
+            // Mid-trip overnight: pilot is at a non-home airport with a future departure from there.
+            // Includes turns at base — if the TOTAL ground time between arrival and that departure is
+            // under 18h, the pilot hasn't had time to go home and back (commuters need at least 3–4h
+            // each way). Measured from the arrival itself, not from "now" — otherwise a pilot who
+            // arrived days ago and simply has their next departure creep inside 18h out gets relabeled
+            // "Overnight" (as if they never left) right as the window closes, even though the actual
+            // gap was long enough to go home and the existing commuter "Home" logic below already
+            // covers that correctly (confirmed live: Adam landing at LGA, going home to TUL for ~2.5
+            // days, then flying again — incorrectly flipped to "Overnight at LGA" ~14h before that
+            // next departure).
+            const midTrip = lastArrival && !atHome && nextDepFromHere && lastArrUTC && (
+                !atBase || (nextDepUTC - lastArrUTC) < 18 * 60 * 60 * 1000
+            );
+            if (midTrip) {
+                const sameLocalDay = flightLocalDate(lastArrivalTimeStr, lastArrivalAptStr) === flightLocalDate(nextDepFromHere.departureTime, nextDepFromHere.departureAirport);
+                return { code: lastArrival, label: sameLocalDay ? 'Layover' : 'Overnight' };
+            }
+
+            // ── 5b. Trip not yet started — first work flight departs soon from known airport ──
+            if (!lastArrival) {
+                const nextWorkFlight = pilotFlights.find(f => {
+                    if (f.trip === 'PERSONAL') return false;
+                    const dep = flightUTCTime(f.departureTime, f.departureAirport);
+                    return dep && dep > now2 && (dep - now2) < 24 * 60 * 60 * 1000;
+                });
+                if (nextWorkFlight) { return { code: nextWorkFlight.departureAirport, label: 'Overnight' }; }
+            }
+
+            // ── 6. Commute prediction ──
+            // Commuting only applies to pilots whose home ≠ base (e.g. Adam: base=LGA, home=TUL).
+            // For home=base pilots (Drew, Kyle) landing at their base IS landing at home — no commute window.
+            const isCommuter = atBase && !atHome;
+            const lastArrDate = lastArrUTC
+                ? `${lastArrUTC.getFullYear()}-${String(lastArrUTC.getMonth()+1).padStart(2,'0')}-${String(lastArrUTC.getDate()).padStart(2,'0')}`
+                : null;
+            const commuteWindowPassed = lastArrUTC && (
+                lastArrDate < _localToday() ||
+                (now2 - lastArrUTC) >= 3 * 60 * 60 * 1000
+            );
+
+            if (isCommuter && !commuteWindowPassed) {
+                // Commuter pilot just landed at their airline base — heading home but not there yet
+                return { code: lastArrival, label: 'Heading home' };
+            } else if (!isCommuter && lastArrival && !atHome && lastArrUTC) {
+                // Landed away from home with no later flight logged: they're still there until the next flight.
+                return { code: lastArrival, label: 'Overnight' };
+            } else {
+                return homeCode ? { code: homeCode, label: 'Home' } : null;
+            }
+        }
+
         async function renderDayMap() {
             const gen = mapRenderGen;
             if (!map) return;
@@ -477,10 +703,6 @@
             if (mapDayDate === _localToday()) {
                 const now2 = new Date();
                 const hereNowEntries = [];
-                // Raw date strings, two days each side: wide enough for UTC/local skew and the longest
-                // flight, and it skips running the leg-state check on a pilot's whole history.
-                const _airborneFrom = new Date(now2.getTime() - 2 * 86400000).toISOString().slice(0, 10);
-                const _airborneTo = new Date(now2.getTime() + 2 * 86400000).toISOString().slice(0, 10);
 
                 visiblePilots.forEach(pilotKey => {
                     if (hiddenPilots.has(pilotKey)) return;
@@ -491,10 +713,6 @@
                     const pilotColor = PILOT_COLORS[pilotKey] || '#94a3b8';
                     const homeCode   = PILOT_HOME[pilotKey] || null;
 
-                    const pilotFlights = segs
-                        .filter(s => s.type === 'flight' && s.departureTime && s.arrivalTime)
-                        .sort((a, b) => (flightUTCTime(a.departureTime, a.departureAirport) || new Date(a.departureTime)) - (flightUTCTime(b.departureTime, b.departureAirport) || new Date(b.departureTime)));
-
                     // Helper — resolve airport and push a pin entry
                     const pushPin = (code, label) => {
                         const coords = resolveAirport(code);
@@ -504,198 +722,10 @@
                             popupExtra: `<div style="font-size:12px;color:#c4b5fd">${code} · ${label}</div>`
                         });
                     };
-
-                    // ── 1. Airborne — live tracking handles position, no static dot ──
-                    const isAirborne = pilotFlights.some(f => {
-                        const depDay = f.departureTime.slice(0, 10);
-                        if (depDay < _airborneFrom || depDay > _airborneTo) return false;
-                        const d = flightUTCTime(f.departureTime, f.departureAirport);
-                        const a = flightUTCTime(f.arrivalTime, f.arrivalAirport);
-                        const cs = deriveCallsign(f, pilotKey);
-                        const _earlyHere = _isLandedEarly(cs, a?.getTime());
-                        if (_earlyHere) return false;
-                        return _legState(cs, d?.getTime(), a?.getTime(), _earlyHere, pilotKey, f.departureAirport).state === 'active';
-                    });
-                    if (isAirborne) return;
-
-                    // ── 2. Active reserve period ──
-                    const activeReserve = segs.find(s => {
-                        if (s.type !== 'reserve' || !s.departureAirport) return false;
-                        const start = flightUTCTime(s.departureTime, s.departureAirport);
-                        const end   = s.arrivalTime ? flightUTCTime(s.arrivalTime, s.arrivalAirport || s.departureAirport) : null;
-                        return start && start <= now2 && (!end || now2 <= end);
-                    });
-                    if (activeReserve) {
-                        // Suppress only if the pilot completed a flight to a non-reserve airport
-                        // AFTER the reserve began — meaning they went home during the reserve window.
-                        const reserveBase = activeReserve.departureAirport?.toUpperCase();
-                        const reserveStart = flightUTCTime(activeReserve.departureTime, activeReserve.departureAirport);
-                        const wentHomeDuringReserve = reserveStart && pilotFlights.some(f => {
-                            if (f.trip === 'PERSONAL') return false;
-                            const arr = f.arrivalTime ? flightUTCTime(f.arrivalTime, f.arrivalAirport) : null;
-                            if (!arr || arr > now2 || arr < reserveStart) return false;
-                            const arrApt = f.arrivalAirport?.toUpperCase();
-                            return arrApt && arrApt !== reserveBase;
-                        });
-                        if (!wentHomeDuringReserve) { pushPin(activeReserve.departureAirport, 'Reserve'); return; }
-                    }
-
-                    // ── 3. Reserve ended recently — overnight if more work at same airport ──
-                    // Use a 36h window instead of date comparison to avoid UTC-vs-local timezone skew.
-                    const todayEndedReserve = segs.find(s => {
-                        if (s.type !== 'reserve' || !s.departureAirport) return false;
-                        const end = s.arrivalTime ? flightUTCTime(s.arrivalTime, s.arrivalAirport || s.departureAirport) : null;
-                        if (!end || end > now2) return false;
-                        return (now2 - end) < 36 * 60 * 60 * 1000;
-                    });
-                    if (todayEndedReserve) {
-                        const apt = todayEndedReserve.departureAirport.toUpperCase();
-                        // Only anchor to the reserve airport if the next departure (flight or reserve) from
-                        // there is within 30h — otherwise the pilot has had time to commute home.
-                        const nextWorkSeg = segs.find(s => {
-                            if (s.type !== 'flight' && s.type !== 'reserve') return false;
-                            if (s.departureAirport?.toUpperCase() !== apt) return false;
-                            const dep = flightUTCTime(s.departureTime, s.departureAirport);
-                            return dep && dep > now2 && (dep - now2) < 30 * 60 * 60 * 1000;
-                        });
-                        if (nextWorkSeg) {
-                            const label = nextWorkSeg.type === 'reserve' ? 'Reserve' : 'Overnight';
-                            pushPin(todayEndedReserve.departureAirport, label); return;
-                        }
-                    }
-
-                    // ── 4. Active AWAY segment (manually entered — trusted as authoritative) ──
-                    // Used by corporate pilots for multi-day trips; also airline pilots who enter them.
-                    const activeAway = segs
-                        .filter(s => s.type === 'away' && s.arrivalAirport && !isHomeOrBase(s.arrivalAirport, pilotKey))
-                        .sort((a, b) => new Date(b.departureTime) - new Date(a.departureTime))
-                        .find(s => {
-                            const start = new Date(s.departureTime);
-                            if (isNaN(start) || start > now2) return false;
-                            if (s.arrivalTime) {
-                                const end = new Date(s.arrivalTime);
-                                if (isNaN(end) || end <= now2) return false;
-                            } else {
-                                const dayEnd = new Date(start);
-                                dayEnd.setDate(dayEnd.getDate() + 1);
-                                if (now2 >= dayEnd) return false;
-                            }
-                            // Skip if a scheduled flight already departed from this airport during the away period
-                            const awayApt = s.arrivalAirport.toUpperCase();
-                            return !pilotFlights.some(f => {
-                                if (f.departureAirport?.toUpperCase() !== awayApt) return false;
-                                const dep = flightUTCTime(f.departureTime, f.departureAirport);
-                                return dep && dep > start && dep <= now2;
-                            });
-                        });
-                    if (activeAway) { pushPin(activeAway.arrivalAirport, 'Overnight'); return; }
-
-                    // ── 4b. NetJets off duty — auto-commuted home after the tour's last leg ──
-                    const njHome = _netjetsOffDutyHome(pilotKey);
-                    if (njHome) { pushPin(njHome, 'Home'); return; }
-
-                    // ── 5. Infer location from flight history ──
-                    const completedFlights = pilotFlights.filter(f => {
-                        const cs = deriveCallsign(f, pilotKey);
-                        const a = flightUTCTime(f.arrivalTime, f.arrivalAirport);
-                        if (_isLandedEarly(cs, a?.getTime())) return true;
-                        const d = flightUTCTime(f.departureTime, f.departureAirport);
-                        if (d && d > now2) return false; // hasn't departed yet — can't be completed
-                        return a && a <= now2;
-                    });
-                    let lastFlight     = completedFlights[completedFlights.length - 1] || null;
-                    let lastArrival    = lastFlight?.arrivalAirport?.toUpperCase() || null;
-                    let lastArrUTC     = lastFlight ? flightUTCTime(lastFlight.arrivalTime, lastFlight.arrivalAirport) : null;
-                    // Mirrors lastFlight's arrivalTime/arrivalAirport for the sameLocalDay check below — kept
-                    // separate from lastFlight itself since a reserve-sourced anchor (just below) isn't a
-                    // flight object and nextDepFromHere's "sameLocalDay" comparison just needs these two fields.
-                    let lastArrivalTimeStr = lastFlight?.arrivalTime || null;
-                    let lastArrivalAptStr  = lastFlight?.arrivalAirport || null;
-
-                    // A reserve shift is always sat at base (departure_airport === base, no travel implied),
-                    // so an already-ended reserve block is just as good an anchor for "last known location"
-                    // as a completed flight's arrival — and if it's MORE recent than the last flight arrival,
-                    // it must win. Without this, a pilot who hasn't flown in a while but has worked reserve
-                    // shifts since (e.g. Logan: last real flight arrival was 11 days ago at a city that isn't
-                    // even his base anymore, but he's since sat two reserve shifts at his current base) stays
-                    // pinned at that stale, long-past flight arrival forever. Step 3 above already handles a
-                    // reserve that ended within the last 36h; this covers one that ended longer ago than that
-                    // but still more recently than any logged flight.
-                    const lastEndedReserve = segs
-                        .filter(s => s.type === 'reserve' && s.departureAirport)
-                        .map(s => ({ s, end: s.arrivalTime ? flightUTCTime(s.arrivalTime, s.arrivalAirport || s.departureAirport) : null }))
-                        .filter(x => x.end && x.end <= now2)
-                        .sort((a, b) => b.end - a.end)[0] || null;
-                    if (lastEndedReserve && (!lastArrUTC || lastEndedReserve.end > lastArrUTC)) {
-                        lastFlight = null; // no corresponding "flight" object — nextDepFromHere/midTrip below handle this
-                        lastArrival = lastEndedReserve.s.departureAirport.toUpperCase();
-                        lastArrUTC = lastEndedReserve.end;
-                        lastArrivalTimeStr = lastEndedReserve.s.arrivalTime;
-                        lastArrivalAptStr = lastEndedReserve.s.arrivalAirport || lastEndedReserve.s.departureAirport;
-                    }
-
-                    const atHome = isHomeAirport(lastArrival, pilotKey);
-                    const atBase = !!lastArrival && (isBaseAirport(lastArrival, pilotKey) || sameApt(lastArrival, pilotBaseAt(pilotKey, lastArrivalTimeStr)));
-
-                    // The pilot's next flight, if it leaves the last arrival airport. One leaving anywhere
-                    // else means they aren't waiting here, however soon they next depart from here.
-                    const nextFlight = lastArrival ? pilotFlights.find(f => {
-                        const dep = flightUTCTime(f.departureTime, f.departureAirport);
-                        return dep && dep > now2;
-                    }) : null;
-                    const nextDepFromHere = nextFlight?.departureAirport?.toUpperCase() === lastArrival ? nextFlight : null;
-                    const nextDepUTC = nextDepFromHere ? flightUTCTime(nextDepFromHere.departureTime, nextDepFromHere.departureAirport) : null;
-
-                    // Mid-trip overnight: pilot is at a non-home airport with a future departure from there.
-                    // Includes turns at base — if the TOTAL ground time between arrival and that departure is
-                    // under 18h, the pilot hasn't had time to go home and back (commuters need at least 3–4h
-                    // each way). Measured from the arrival itself, not from "now" — otherwise a pilot who
-                    // arrived days ago and simply has their next departure creep inside 18h out gets relabeled
-                    // "Overnight" (as if they never left) right as the window closes, even though the actual
-                    // gap was long enough to go home and the existing commuter "Home" logic below already
-                    // covers that correctly (confirmed live: Adam landing at LGA, going home to TUL for ~2.5
-                    // days, then flying again — incorrectly flipped to "Overnight at LGA" ~14h before that
-                    // next departure).
-                    const midTrip = lastArrival && !atHome && nextDepFromHere && lastArrUTC && (
-                        !atBase || (nextDepUTC - lastArrUTC) < 18 * 60 * 60 * 1000
-                    );
-                    if (midTrip) {
-                        const sameLocalDay = flightLocalDate(lastArrivalTimeStr, lastArrivalAptStr) === flightLocalDate(nextDepFromHere.departureTime, nextDepFromHere.departureAirport);
-                        pushPin(lastArrival, sameLocalDay ? 'Layover' : 'Overnight');
-                        return;
-                    }
-
-                    // ── 5b. Trip not yet started — first work flight departs soon from known airport ──
-                    if (!lastArrival) {
-                        const nextWorkFlight = pilotFlights.find(f => {
-                            if (f.trip === 'PERSONAL') return false;
-                            const dep = flightUTCTime(f.departureTime, f.departureAirport);
-                            return dep && dep > now2 && (dep - now2) < 24 * 60 * 60 * 1000;
-                        });
-                        if (nextWorkFlight) { pushPin(nextWorkFlight.departureAirport, 'Overnight'); return; }
-                    }
-
-                    // ── 6. Commute prediction ──
-                    // Commuting only applies to pilots whose home ≠ base (e.g. Adam: base=LGA, home=TUL).
-                    // For home=base pilots (Drew, Kyle) landing at their base IS landing at home — no commute window.
-                    const isCommuter = atBase && !atHome;
-                    const lastArrDate = lastArrUTC
-                        ? `${lastArrUTC.getFullYear()}-${String(lastArrUTC.getMonth()+1).padStart(2,'0')}-${String(lastArrUTC.getDate()).padStart(2,'0')}`
-                        : null;
-                    const commuteWindowPassed = lastArrUTC && (
-                        lastArrDate < _localToday() ||
-                        (now2 - lastArrUTC) >= 3 * 60 * 60 * 1000
-                    );
-
-                    if (isCommuter && !commuteWindowPassed) {
-                        // Commuter pilot just landed at their airline base — heading home but not there yet
-                        pushPin(lastArrival, 'Heading home');
-                    } else if (!isCommuter && lastArrival && !atHome && lastArrUTC) {
-                        // Landed away from home with no later flight logged: they're still there until the next flight.
-                        pushPin(lastArrival, 'Overnight');
-                    } else {
-                        if (homeCode) pushPin(homeCode, 'Home');
-                    }
+                    const here = _pilotHereNow(pilotKey, now2, segs,
+                        (f, d, a, cs) => _legState(cs, d?.getTime(), a?.getTime(), false, pilotKey, f.departureAirport).state === 'active');
+                    if (!here || here.airborne) return;
+                    pushPin(here.code, here.label);
                 });
 
                 // Group by exact coordinates so co-located pilots render as a cluster
