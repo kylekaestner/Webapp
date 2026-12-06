@@ -4358,26 +4358,21 @@ function restoreFromFlightLog() {
     getDB().all(`SELECT callsign, origin, airborne_at, parked_at FROM flight_log WHERE airborne_at >= ? OR parked_at >= ?`,
         [now - AIRBORNE_TTL_MS, now - PARKED_TTL_MS], (err, rows) => {
             if (err || !rows) return;
+            // flight_log has one row per callsign per UTC day, so a flight number flown on two legs that
+            // straddle 00Z has two rows. The newest airborne and the newest parked each win, with their own
+            // row's origin. It used to keep the first row read: after a restart on 12/6, Logan's SKW6497 had
+            // the landed SAT->LAX parked flag under the morning LAX->SAT's origin, so the map never saw it.
+            // A time already loaded from the JSON disk cache (no origin) is kept unless a row is as new.
             for (const r of rows) {
-                if (r.airborne_at && now - r.airborne_at <= AIRBORNE_TTL_MS && !_everAirborneCallsigns.has(r.callsign)) {
-                    _everAirborneCallsigns.add(r.callsign); _everAirborneAt[r.callsign] = r.airborne_at;
+                const cs = r.callsign;
+                if (r.airborne_at && now - r.airborne_at <= AIRBORNE_TTL_MS && r.airborne_at >= (_everAirborneAt[cs] || 0) - 60000) {
+                    _everAirborneCallsigns.add(cs); _everAirborneAt[cs] = Math.max(r.airborne_at, _everAirborneAt[cs] || 0);
+                    if (r.origin) _everAirborneOrigin[cs] = r.origin;
                 }
-                if (r.parked_at && now - r.parked_at <= PARKED_TTL_MS && !_parkedCallsigns.has(r.callsign)) {
-                    _parkedCallsigns.add(r.callsign); _parkedAt[r.callsign] = r.parked_at;
+                if (r.parked_at && now - r.parked_at <= PARKED_TTL_MS && r.parked_at >= (_parkedAt[cs] || 0) - 60000) {
+                    _parkedCallsigns.add(cs); _parkedAt[cs] = Math.max(r.parked_at, _parkedAt[cs] || 0);
+                    if (r.origin) _parkedOrigin[cs] = r.origin;
                 }
-                // Restores the origin alongside the fact itself, independent of whether the Set
-                // already had this callsign from the JSON disk cache (which loads synchronously
-                // at startup, before this DB query resolves, and -- unlike this table -- never
-                // carried origin at all). Previously only the timestamp/Set membership ever
-                // survived a restart, silently emptying _everAirborneOrigin/_parkedOrigin every
-                // time. That's exactly what defeated the same-day-reused-callsign origin cross-
-                // check in /api/flight-status right after this server's last couple of restarts:
-                // the Set correctly still said "RPA4605 has been airborne today" (restored), but
-                // with no origin to compare against, every check against it fell back to
-                // permissive and let Republic's real, unrelated TUL-LGA return flight's evidence
-                // through for Sam's own already-landed LGA-TUL leg.
-                if (r.origin && !_everAirborneOrigin[r.callsign]) _everAirborneOrigin[r.callsign] = r.origin;
-                if (r.origin && !_parkedOrigin[r.callsign]) _parkedOrigin[r.callsign] = r.origin;
             }
         });
 }
