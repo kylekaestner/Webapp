@@ -1,0 +1,1191 @@
+{
+ "ics": [
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T14:00:00Z",
+   "arrivalTime": "2027-01-05T16:00:00Z",
+   "departureAirport": "SUS",
+   "arrivalAirport": "TEB",
+   "tail": "N999ZZ",
+   "trip": "1234",
+   "flightNumber": "XX999"
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-01-07T00:00:00"
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-01-08T00:00:00"
+  },
+  {
+   "type": "away",
+   "departureTime": "2027-01-09T12:00:00Z",
+   "arrivalTime": "2027-01-10T12:00:00Z",
+   "arrivalAirport": "DEN"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-11T09:00:00Z",
+   "arrivalTime": "2027-01-11T11:00:00Z",
+   "departureAirport": "STL",
+   "arrivalAirport": "ORD",
+   "tail": "",
+   "trip": "",
+   "flightNumber": "AB123"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-12T09:00:00Z",
+   "arrivalTime": "2027-01-12T11:00:00Z",
+   "departureAirport": "KTEB",
+   "arrivalAirport": "KSUS",
+   "tail": "N321ZZ",
+   "trip": "",
+   "flightNumber": ""
+  }
+ ],
+ "rosterbuster": [
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T20:10:00Z",
+   "arrivalTime": "2027-01-05T21:48:00Z",
+   "departureAirport": "STL",
+   "arrivalAirport": "ORD",
+   "flightNumber": "XX1234",
+   "tail": "CR7",
+   "trip": "1",
+   "dh": false
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T23:00:00Z",
+   "arrivalTime": "2027-01-06T01:00:00Z",
+   "departureAirport": "ORD",
+   "arrivalAirport": "FAR",
+   "flightNumber": "YY5678",
+   "tail": "",
+   "trip": "1",
+   "dh": true
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-06T15:00:00Z",
+   "arrivalTime": "2027-01-06T17:00:00Z",
+   "departureAirport": "FAR",
+   "arrivalAirport": "STL",
+   "flightNumber": "XX1235",
+   "tail": "CR9",
+   "trip": "1",
+   "dh": false
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-01-07T11:00:00Z",
+   "arrivalTime": "2027-01-08T03:00:00Z",
+   "departureAirport": "STL",
+   "arrivalAirport": "STL",
+   "flightNumber": "LCR",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-09T13:00:00Z",
+   "arrivalTime": "2027-01-09T14:30:00Z",
+   "departureAirport": "STL",
+   "arrivalAirport": "MSP",
+   "flightNumber": "XX2001",
+   "tail": "CR7",
+   "trip": "2",
+   "dh": false
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-09T16:00:00Z",
+   "arrivalTime": "2027-01-09T17:30:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "STL",
+   "flightNumber": "XX2002",
+   "tail": "CR7",
+   "trip": "2",
+   "dh": false
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-09T19:00:00Z",
+   "arrivalTime": "2027-01-09T20:30:00Z",
+   "departureAirport": "STL",
+   "arrivalAirport": "DSM",
+   "flightNumber": "XX2003",
+   "tail": "CR7",
+   "trip": "2",
+   "dh": false
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-11T19:00:00Z",
+   "arrivalTime": "2027-01-11T20:30:00Z",
+   "departureAirport": "STL",
+   "arrivalAirport": "CLE",
+   "flightNumber": "XX2101",
+   "tail": "CR7",
+   "trip": "3",
+   "dh": false
+  }
+ ],
+ "delta": [
+  {
+   "type": "flight",
+   "departureTime": "2027-03-01T11:15:00",
+   "arrivalTime": "2027-03-01T12:53:00",
+   "departureAirport": "ATL",
+   "arrivalAirport": "LAX",
+   "flightNumber": "DL9001",
+   "tail": "3NE",
+   "trip": "A9901",
+   "dh": false,
+   "blockMinutes": 278
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-03-02T07:01:00",
+   "arrivalTime": "2027-03-02T09:55:00",
+   "departureAirport": "LAX",
+   "arrivalAirport": "SLC",
+   "flightNumber": "DL9002",
+   "tail": "32N",
+   "trip": "A9901",
+   "dh": true,
+   "blockMinutes": 114
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-03-02T23:00:00",
+   "arrivalTime": "2027-03-03T05:10:00",
+   "departureAirport": "SLC",
+   "arrivalAirport": "ATL",
+   "flightNumber": "DL9003",
+   "tail": "",
+   "trip": "A9901",
+   "dh": false,
+   "blockMinutes": 250
+  },
+  {
+   "type": "ground",
+   "departureTime": "2027-03-03T06:00:00",
+   "arrivalTime": "2027-03-03T06:30:00",
+   "departureAirport": "ATL",
+   "arrivalAirport": "PDK",
+   "flightNumber": "GRND",
+   "tail": "",
+   "trip": "A9901",
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-12-30T09:00:00",
+   "arrivalTime": "2027-12-30T10:40:00",
+   "departureAirport": "ATL",
+   "arrivalAirport": "MSP",
+   "flightNumber": "DL9010",
+   "tail": "321",
+   "trip": "A9902",
+   "dh": true,
+   "blockMinutes": 160
+  },
+  {
+   "type": "flight",
+   "departureTime": "2028-01-01T08:00:00",
+   "arrivalTime": "2028-01-01T09:05:00",
+   "departureAirport": "MSP",
+   "arrivalAirport": "FAR",
+   "flightNumber": "OO9921",
+   "tail": "CR9",
+   "trip": "A9902",
+   "dh": true,
+   "blockMinutes": 65
+  },
+  {
+   "type": "flight",
+   "departureTime": "2028-01-01T10:00:00",
+   "arrivalTime": "2028-01-01T11:00:00",
+   "departureAirport": "FAR",
+   "arrivalAirport": "MSP",
+   "flightNumber": "DL9011",
+   "tail": "CR9",
+   "trip": "A9902",
+   "dh": false,
+   "blockMinutes": 60
+  },
+  {
+   "type": "flight",
+   "departureTime": "2028-01-01T12:00:00",
+   "arrivalTime": "2028-01-01T15:30:00",
+   "departureAirport": "MSP",
+   "arrivalAirport": "ATL",
+   "flightNumber": "DL9012",
+   "tail": "321",
+   "trip": "A9902",
+   "dh": false,
+   "blockMinutes": 150
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-03-05T05:00:00",
+   "arrivalTime": "2027-03-05T17:00:00",
+   "departureAirport": "",
+   "arrivalAirport": "",
+   "flightNumber": "LC",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null,
+   "windowTz": "America/Chicago"
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-03-06T11:00:00",
+   "arrivalTime": "2027-03-06T23:00:00",
+   "departureAirport": "",
+   "arrivalAirport": "",
+   "flightNumber": "SC",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null,
+   "windowTz": "UTC"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-10T00:00:00"
+  },
+  {
+   "type": "training",
+   "departureTime": "2027-03-11T00:00:00"
+  }
+ ],
+ "deltaAtBase": [
+  {
+   "type": "flight",
+   "departureTime": "2027-03-01T11:15:00",
+   "arrivalTime": "2027-03-01T12:53:00",
+   "departureAirport": "ATL",
+   "arrivalAirport": "LAX",
+   "flightNumber": "DL9001",
+   "tail": "3NE",
+   "trip": "A9901",
+   "dh": false,
+   "blockMinutes": 278
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-03-02T07:01:00",
+   "arrivalTime": "2027-03-02T09:55:00",
+   "departureAirport": "LAX",
+   "arrivalAirport": "SLC",
+   "flightNumber": "DL9002",
+   "tail": "32N",
+   "trip": "A9901",
+   "dh": true,
+   "blockMinutes": 114
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-03-02T23:00:00",
+   "arrivalTime": "2027-03-03T05:10:00",
+   "departureAirport": "SLC",
+   "arrivalAirport": "ATL",
+   "flightNumber": "DL9003",
+   "tail": "",
+   "trip": "A9901",
+   "dh": false,
+   "blockMinutes": 250
+  },
+  {
+   "type": "ground",
+   "departureTime": "2027-03-03T06:00:00",
+   "arrivalTime": "2027-03-03T06:30:00",
+   "departureAirport": "ATL",
+   "arrivalAirport": "PDK",
+   "flightNumber": "GRND",
+   "tail": "",
+   "trip": "A9901",
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-12-30T09:00:00",
+   "arrivalTime": "2027-12-30T10:40:00",
+   "departureAirport": "ATL",
+   "arrivalAirport": "MSP",
+   "flightNumber": "DL9010",
+   "tail": "321",
+   "trip": "A9902",
+   "dh": true,
+   "blockMinutes": 160
+  },
+  {
+   "type": "flight",
+   "departureTime": "2028-01-01T08:00:00",
+   "arrivalTime": "2028-01-01T09:05:00",
+   "departureAirport": "MSP",
+   "arrivalAirport": "FAR",
+   "flightNumber": "OO9921",
+   "tail": "CR9",
+   "trip": "A9902",
+   "dh": true,
+   "blockMinutes": 65
+  },
+  {
+   "type": "flight",
+   "departureTime": "2028-01-01T10:00:00",
+   "arrivalTime": "2028-01-01T11:00:00",
+   "departureAirport": "FAR",
+   "arrivalAirport": "MSP",
+   "flightNumber": "DL9011",
+   "tail": "CR9",
+   "trip": "A9902",
+   "dh": false,
+   "blockMinutes": 60
+  },
+  {
+   "type": "flight",
+   "departureTime": "2028-01-01T12:00:00",
+   "arrivalTime": "2028-01-01T15:30:00",
+   "departureAirport": "MSP",
+   "arrivalAirport": "ATL",
+   "flightNumber": "DL9012",
+   "tail": "321",
+   "trip": "A9902",
+   "dh": false,
+   "blockMinutes": 150
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-03-05T06:00:00",
+   "arrivalTime": "2027-03-05T18:00:00",
+   "departureAirport": "",
+   "arrivalAirport": "",
+   "flightNumber": "LC",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-03-06T06:00:00",
+   "arrivalTime": "2027-03-06T18:00:00",
+   "departureAirport": "",
+   "arrivalAirport": "",
+   "flightNumber": "SC",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-10T00:00:00"
+  },
+  {
+   "type": "training",
+   "departureTime": "2027-03-11T00:00:00"
+  }
+ ],
+ "american": {
+  "events": [
+   {
+    "type": "flight",
+    "departureTime": "2027-04-05T10:45:00",
+    "arrivalTime": "2027-04-05T13:05:00",
+    "departureAirport": "PHL",
+    "arrivalAirport": "PHX",
+    "flightNumber": "AA9478",
+    "tail": "",
+    "trip": "19195",
+    "dh": false,
+    "blockMinutes": 320
+   },
+   {
+    "type": "flight",
+    "departureTime": "2027-04-05T15:00:00",
+    "arrivalTime": "2027-04-05T22:45:00",
+    "departureAirport": "PHX",
+    "arrivalAirport": "PHL",
+    "flightNumber": "AA9479",
+    "tail": "",
+    "trip": "19195",
+    "dh": false,
+    "blockMinutes": 285
+   }
+  ],
+  "warnings": [
+   "Unrecognized event type (UID \"XYZ-1004@mobilecci\") -- not a known FLT-/Layover- event.",
+   "Flight event \"FLT-1005@mobilecci\" has an unrecognized DTSTART/DTEND format.",
+   "Flight event \"FLT-1006@mobilecci\" (20270409) didn't match the expected Flight#/Stations format -- schedule may be incomplete."
+  ]
+ },
+ "southwest": {
+  "events": [
+   {
+    "type": "flight",
+    "departureTime": "2027-04-19T07:20:00",
+    "arrivalTime": "2027-04-19T11:10:00",
+    "departureAirport": "DAL",
+    "arrivalAirport": "DCA",
+    "flightNumber": "WN9617",
+    "tail": "",
+    "trip": "ZZ9X",
+    "dh": false,
+    "blockMinutes": 170
+   },
+   {
+    "type": "flight",
+    "departureTime": "2027-04-19T11:50:00",
+    "arrivalTime": "2027-04-19T13:40:00",
+    "departureAirport": "DCA",
+    "arrivalAirport": "MSY",
+    "flightNumber": "WN9513",
+    "tail": "",
+    "trip": "ZZ9X",
+    "dh": false,
+    "blockMinutes": 170
+   },
+   {
+    "type": "flight",
+    "departureTime": "2027-04-20T22:30:00",
+    "arrivalTime": "2027-04-20T23:55:00",
+    "departureAirport": "MSY",
+    "arrivalAirport": "LAS",
+    "flightNumber": "WN9100",
+    "tail": "",
+    "trip": "ZZ9X",
+    "dh": false,
+    "blockMinutes": 205
+   },
+   {
+    "type": "flight",
+    "departureTime": "2027-04-20T23:59:00",
+    "arrivalTime": "2027-04-21T02:45:00",
+    "departureAirport": "LAS",
+    "arrivalAirport": "DEN",
+    "flightNumber": "WN9101",
+    "tail": "",
+    "trip": "ZZ9X",
+    "dh": false,
+    "blockMinutes": 106
+   },
+   {
+    "type": "flight",
+    "departureTime": "2027-12-31T20:00:00",
+    "arrivalTime": "2027-12-31T21:30:00",
+    "departureAirport": "HOU",
+    "arrivalAirport": "PHX",
+    "flightNumber": "WN9400",
+    "tail": "",
+    "trip": "ZZ1Y",
+    "dh": false,
+    "blockMinutes": 150
+   },
+   {
+    "type": "flight",
+    "departureTime": "2028-01-01T08:00:00",
+    "arrivalTime": "2028-01-01T12:30:00",
+    "departureAirport": "PHX",
+    "arrivalAirport": "HOU",
+    "flightNumber": "WN9401",
+    "tail": "",
+    "trip": "ZZ1Y",
+    "dh": false,
+    "blockMinutes": 210
+   }
+  ],
+  "warnings": [
+   "Trip \"ZZ9X\": unrecognized timezone abbreviation on flight 9999 (XYZ/CDT) -- leg skipped.",
+   "Trip \"ZZ9X\": line looked like a flight leg but didn't match the expected format: \"9200 DEN 1:00 MDT ORD\"",
+   "Unrecognized schedule entry type (LOCATION \"Training Center\") -- not a known Trip:/GDO event.",
+   "Trip \"ZZ2Z\" has an unrecognized DTSTART format."
+  ]
+ },
+ "ecrewSCX": [
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T03:30:00Z",
+   "arrivalTime": "2027-05-31T06:50:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "LAS",
+   "flightNumber": "SCX9030",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": 200
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T07:50:00Z",
+   "arrivalTime": "2027-05-31T10:37:00Z",
+   "departureAirport": "LAS",
+   "arrivalAirport": "MSP",
+   "flightNumber": "SCX9031",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": 167
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T12:00:00Z",
+   "arrivalTime": "2027-05-31T13:15:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "ORD",
+   "flightNumber": "SCX9040",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": 75
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T14:00:00Z",
+   "arrivalTime": "2027-05-31T15:30:00Z",
+   "departureAirport": "ORD",
+   "arrivalAirport": "MSP",
+   "flightNumber": "DL1234",
+   "tail": "",
+   "trip": "T123",
+   "dh": true,
+   "blockMinutes": 90
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T16:00:00Z",
+   "arrivalTime": "2027-05-31T17:00:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "DTW",
+   "flightNumber": "",
+   "tail": "",
+   "trip": "T123",
+   "dh": true,
+   "blockMinutes": 60
+  },
+  {
+   "type": "ground",
+   "departureTime": "2027-05-31T18:00:00Z",
+   "arrivalTime": "2027-05-31T18:30:00Z",
+   "departureAirport": "DTW",
+   "arrivalAirport": "DET",
+   "flightNumber": "GRND",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-06-01T22:00:00Z",
+   "arrivalTime": "2027-06-02T11:59:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "MSP",
+   "flightNumber": "RESR",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-03T06:50:00Z",
+   "arrivalTime": "2027-06-03T09:10:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "DEN",
+   "flightNumber": "SCX9050",
+   "tail": "",
+   "trip": "T124",
+   "dh": false,
+   "blockMinutes": 140
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-06-04T12:00:00Z",
+   "arrivalTime": "2027-06-04T18:00:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "MSP",
+   "flightNumber": "LCR",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  }
+ ],
+ "ecrewNoCode": [
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T03:30:00Z",
+   "arrivalTime": "2027-05-31T06:50:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "LAS",
+   "flightNumber": "9030",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": 200
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T07:50:00Z",
+   "arrivalTime": "2027-05-31T10:37:00Z",
+   "departureAirport": "LAS",
+   "arrivalAirport": "MSP",
+   "flightNumber": "9031",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": 167
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T12:00:00Z",
+   "arrivalTime": "2027-05-31T13:15:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "ORD",
+   "flightNumber": "SY9040",
+   "tail": "",
+   "trip": "T123",
+   "dh": true,
+   "blockMinutes": 75
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T14:00:00Z",
+   "arrivalTime": "2027-05-31T15:30:00Z",
+   "departureAirport": "ORD",
+   "arrivalAirport": "MSP",
+   "flightNumber": "DL1234",
+   "tail": "",
+   "trip": "T123",
+   "dh": true,
+   "blockMinutes": 90
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-05-31T16:00:00Z",
+   "arrivalTime": "2027-05-31T17:00:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "DTW",
+   "flightNumber": "",
+   "tail": "",
+   "trip": "T123",
+   "dh": true,
+   "blockMinutes": 60
+  },
+  {
+   "type": "ground",
+   "departureTime": "2027-05-31T18:00:00Z",
+   "arrivalTime": "2027-05-31T18:30:00Z",
+   "departureAirport": "DTW",
+   "arrivalAirport": "DET",
+   "flightNumber": "GRND",
+   "tail": "",
+   "trip": "T123",
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-06-01T22:00:00Z",
+   "arrivalTime": "2027-06-02T11:59:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "MSP",
+   "flightNumber": "RESR",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-03T06:50:00Z",
+   "arrivalTime": "2027-06-03T09:10:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "DEN",
+   "flightNumber": "9050",
+   "tail": "",
+   "trip": "T124",
+   "dh": false,
+   "blockMinutes": 140
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-06-04T12:00:00Z",
+   "arrivalTime": "2027-06-04T18:00:00Z",
+   "departureAirport": "MSP",
+   "arrivalAirport": "MSP",
+   "flightNumber": "LCR",
+   "tail": "",
+   "trip": null,
+   "dh": false,
+   "blockMinutes": null
+  }
+ ],
+ "csv": [
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T08:15:00",
+   "arrivalTime": "2027-01-05T09:30:00",
+   "departureAirport": "ORD",
+   "arrivalAirport": "STL",
+   "tail": "N111ZZ",
+   "flightNumber": "RPA4501",
+   "dh": "",
+   "blockMinutes": 75
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T23:30:00",
+   "arrivalTime": "2027-01-06T00:45:00",
+   "departureAirport": "STL",
+   "arrivalAirport": "ORD",
+   "tail": "",
+   "flightNumber": "AAL1234",
+   "dh": true,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-06T10:00:00",
+   "arrivalTime": "2027-01-06T11:30:00",
+   "departureAirport": "ORD",
+   "arrivalAirport": "DEN",
+   "tail": "",
+   "flightNumber": "ZZ55",
+   "dh": "",
+   "blockMinutes": 90
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-01-07T00:00:00"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-08T12:00:00",
+   "arrivalTime": "2027-01-08T15:00:00",
+   "departureAirport": "DEN",
+   "arrivalAirport": "ORD",
+   "tail": "",
+   "flightNumber": "RPA77",
+   "dh": "",
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-09T07:00:00",
+   "arrivalTime": "2027-01-09T08:00:00",
+   "departureAirport": "STL",
+   "arrivalAirport": "ORD",
+   "tail": "N111ZZ",
+   "flightNumber": "RPA4502",
+   "dh": "",
+   "blockMinutes": 60
+  }
+ ],
+ "csvNoCode": [
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T08:15:00",
+   "arrivalTime": "2027-01-05T09:30:00",
+   "departureAirport": "ORD",
+   "arrivalAirport": "STL",
+   "tail": "N111ZZ",
+   "flightNumber": "4501",
+   "dh": "",
+   "blockMinutes": 75
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T23:30:00",
+   "arrivalTime": "2027-01-06T00:45:00",
+   "departureAirport": "STL",
+   "arrivalAirport": "ORD",
+   "tail": "",
+   "flightNumber": "AAL1234",
+   "dh": true,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-06T10:00:00",
+   "arrivalTime": "2027-01-06T11:30:00",
+   "departureAirport": "ORD",
+   "arrivalAirport": "DEN",
+   "tail": "",
+   "flightNumber": "ZZ55",
+   "dh": "",
+   "blockMinutes": 90
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-01-07T00:00:00"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-08T12:00:00",
+   "arrivalTime": "2027-01-08T15:00:00",
+   "departureAirport": "DEN",
+   "arrivalAirport": "ORD",
+   "tail": "",
+   "flightNumber": "77",
+   "dh": "",
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-09T07:00:00",
+   "arrivalTime": "2027-01-09T08:00:00",
+   "departureAirport": "STL",
+   "arrivalAirport": "ORD",
+   "tail": "N111ZZ",
+   "flightNumber": "4502",
+   "dh": "",
+   "blockMinutes": 60
+  }
+ ],
+ "csvSkywest": [
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T08:15:00",
+   "arrivalTime": "2027-01-05T10:30:00",
+   "departureAirport": "SFO",
+   "arrivalAirport": "PHX",
+   "tail": "N222ZZ",
+   "flightNumber": "5501",
+   "dh": "",
+   "blockMinutes": 135
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-05T23:00:00",
+   "arrivalTime": "2027-01-06T00:40:00",
+   "departureAirport": "PHX",
+   "arrivalAirport": "SFO",
+   "tail": "N222ZZ",
+   "flightNumber": "5502",
+   "dh": "",
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-06T10:00:00",
+   "arrivalTime": "2027-01-06T12:30:00",
+   "departureAirport": "SFO",
+   "arrivalAirport": "BOI",
+   "tail": "",
+   "flightNumber": "5503",
+   "dh": true,
+   "blockMinutes": null
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-01-07T00:00:00"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-01-08T12:00:00",
+   "arrivalTime": "2027-01-08T00:00:00",
+   "departureAirport": "BOI",
+   "arrivalAirport": "SFO",
+   "tail": "N222ZZ",
+   "flightNumber": "5504",
+   "dh": "",
+   "blockMinutes": null
+  }
+ ],
+ "vcs": [
+  {
+   "type": "flight",
+   "departureTime": "2027-06-02T18:28:00",
+   "arrivalTime": "2027-06-02T21:07:00",
+   "departureAirport": "SFO",
+   "arrivalAirport": "CLD",
+   "flightNumber": "5508",
+   "tail": "N843ZZ",
+   "trip": "X1234",
+   "dh": false,
+   "blockMinutes": 159
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-02T21:50:00",
+   "arrivalTime": "2027-06-02T23:40:00",
+   "departureAirport": "CLD",
+   "arrivalAirport": "SFO",
+   "flightNumber": "5509",
+   "tail": "ER7",
+   "trip": "X1234",
+   "dh": false,
+   "blockMinutes": 110
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-02T23:55:00",
+   "arrivalTime": "2027-06-03T01:10:00",
+   "departureAirport": "SFO",
+   "arrivalAirport": "LAX",
+   "flightNumber": "469",
+   "tail": "ER7",
+   "trip": "X1234",
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-03T00:30:00",
+   "arrivalTime": "2027-06-03T02:45:00",
+   "departureAirport": "LAX",
+   "arrivalAirport": "BOI",
+   "flightNumber": "5511",
+   "tail": "N843ZZ",
+   "trip": "X1234",
+   "dh": false,
+   "blockMinutes": 135
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-03T20:00:00",
+   "arrivalTime": "2027-06-03T21:30:00",
+   "departureAirport": "BOI",
+   "arrivalAirport": "SFO",
+   "flightNumber": "5512",
+   "tail": "N843ZZ",
+   "trip": "X1234",
+   "dh": false,
+   "blockMinutes": 90
+  },
+  {
+   "type": "reserve",
+   "departureTime": "2027-06-05T05:00:00",
+   "arrivalTime": "2027-06-05T17:00:00",
+   "departureAirport": "",
+   "arrivalAirport": "",
+   "flightNumber": "RE2",
+   "tail": "",
+   "trip": "",
+   "dh": false,
+   "blockMinutes": null
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-06-06T09:00:00",
+   "arrivalTime": "2027-06-06T11:45:00",
+   "departureAirport": "SFO",
+   "arrivalAirport": "SLC",
+   "flightNumber": "5600",
+   "tail": "",
+   "trip": "X5678",
+   "dh": false,
+   "blockMinutes": null
+  }
+ ],
+ "cc": {
+  "days": [
+   {
+    "date": "2026-11-01",
+    "status": "OFF"
+   },
+   {
+    "date": "2026-11-02",
+    "status": "X"
+   },
+   {
+    "date": "2026-11-03",
+    "status": "X1"
+   },
+   {
+    "date": "2026-11-04",
+    "status": "X"
+   },
+   {
+    "date": "2026-11-05",
+    "status": "O9"
+   },
+   {
+    "date": "2026-11-06",
+    "status": "ZZQ"
+   },
+   {
+    "date": "2026-11-07",
+    "status": "P1"
+   },
+   {
+    "date": "2026-11-10",
+    "status": "X"
+   }
+  ],
+  "warnings": [
+   "Unrecognized status code \"ZZQ\" on 2026-11-06 -- treated as off-duty, confirm this is correct",
+   "Line looked like a schedule day but didn't match the expected format: \"Sun, Nov 08 2026 X\"",
+   "Unrecognized month abbreviation: \"Xyz\" in \"Mon, Xyz 09, 2026 X\""
+  ]
+ },
+ "schedaero": [
+  {
+   "type": "flight",
+   "departureTime": "2027-03-10T14:00:00Z",
+   "arrivalTime": "2027-03-10T16:10:00Z",
+   "departureAirport": "KSUS",
+   "arrivalAirport": "KTEB",
+   "tail": "N9876Z",
+   "trip": "ZZ100",
+   "flightNumber": "SJJ987"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-03-11T13:00:00Z",
+   "arrivalTime": null,
+   "departureAirport": "KTEB",
+   "arrivalAirport": "KPBI",
+   "tail": "N12Z",
+   "trip": null,
+   "flightNumber": "SJJ12"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-04-02T15:00:00Z",
+   "arrivalTime": "2027-04-02T18:00:00Z",
+   "departureAirport": "KPBI",
+   "arrivalAirport": "KSUS",
+   "tail": "N9876Z",
+   "trip": "ZZ101",
+   "flightNumber": "SJJ987"
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-03-15T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-20T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-21T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-22T00:00:00"
+  },
+  {
+   "type": "training",
+   "departureTime": "2027-03-25T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-26T00:00:00"
+  },
+  {
+   "type": "soft",
+   "departureTime": "2027-03-27T00:00:00"
+  },
+  {
+   "type": "soft",
+   "departureTime": "2027-03-28T00:00:00"
+  }
+ ],
+ "schedaeroMarch": [
+  {
+   "type": "flight",
+   "departureTime": "2027-03-10T14:00:00Z",
+   "arrivalTime": "2027-03-10T16:10:00Z",
+   "departureAirport": "KSUS",
+   "arrivalAirport": "KTEB",
+   "tail": "N9876Z",
+   "trip": "ZZ100",
+   "flightNumber": "SJJ987"
+  },
+  {
+   "type": "flight",
+   "departureTime": "2027-03-11T13:00:00Z",
+   "arrivalTime": null,
+   "departureAirport": "KTEB",
+   "arrivalAirport": "KPBI",
+   "tail": "N12Z",
+   "trip": null,
+   "flightNumber": "SJJ12"
+  },
+  {
+   "type": "hard",
+   "departureTime": "2027-03-15T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-20T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-21T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-22T00:00:00"
+  },
+  {
+   "type": "training",
+   "departureTime": "2027-03-25T00:00:00"
+  },
+  {
+   "type": "vacation",
+   "departureTime": "2027-03-26T00:00:00"
+  },
+  {
+   "type": "soft",
+   "departureTime": "2027-03-27T00:00:00"
+  },
+  {
+   "type": "soft",
+   "departureTime": "2027-03-28T00:00:00"
+  }
+ ],
+ "detect": {
+  "vcs": "vcs_skywest",
+  "rosterbuster": "ics_rosterbuster",
+  "ics": "ics",
+  "csvSkywest": "csv_republic",
+  "csv": "csv_republic",
+  "none": null
+ },
+ "helpers": {
+  "normalizeTime": [
+   "00:00",
+   "08:15",
+   "08:15",
+   "08:05",
+   "23:59",
+   "07:00"
+  ],
+  "parseBlockToMinutes": [
+   null,
+   75,
+   60,
+   90,
+   null,
+   0
+  ],
+  "formatICSDatetime": [
+   "2027-01-05T14:00:00Z",
+   "2027-01-05T14:00:00Z",
+   "2027-01-05T00:00:00",
+   "x"
+  ],
+  "localTZToUTC": [
+   "2027-03-14T08:00:00Z",
+   "2026-11-01T09:00:00Z",
+   "2026-11-01T05:30:00Z",
+   "2027-07-01T03:00:00Z"
+  ]
+ }
+}

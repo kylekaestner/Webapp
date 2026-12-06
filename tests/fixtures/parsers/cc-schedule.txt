@@ -1,0 +1,17 @@
+Date: Sat, Oct 10, 2026 at 9:00 AM
+Subject: Your schedule (made up for tests)
+
+Sun, Nov 01, 2026 OFF
+Mon, Nov 02, 2026 X
+Tue, Nov 03, 2026 XI
+Wed, Nov 04, 2026 X
+Thu, Nov 05, 2026 09
+Fri, Nov 06, 2026 ZZQ
+Sat, Nov 07, 2026 P1
+Sun, Nov 08 2026 X
+Mon, Xyz 09, 2026 X
+Tue, Nov 10, 2026 X extra notes here
+
+X - Regular duty assignment
+OFF - Day off
+This schedule is subject to change per the 2015 CBA

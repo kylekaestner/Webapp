@@ -492,3 +492,13 @@ Rollback:
 4. `pm2 kill && pm2 resurrect`.
 
 Memory was 357 MB just after the restart, against about 280 MB on 18. Watch it.
+
+## Splitting server.js: schedule parsers moved to parsers/ (2026-12-06)
+
+Step 3 of the split. Before moving anything, `tests/parsers.test.js` recorded every parser's full output on made-up sample files (`tests/fixtures/parsers/`: generic ICS, RosterBuster, Delta MiCrew, American, Southwest, eCrew, Republic CSV, SkyWest CSV and VCS, a NetJets CC month, Schedaero JSON) into `golden.json`, plus spelled-out checks for the tricky cases (Delta deadhead prefixes and a trip across New Year, eCrew day offsets already used by DTSTART, Southwest next-day arrivals across zones, a VCS soft line break and a leg after midnight, RosterBuster trip numbering). The samples are invented because the repo is public.
+
+Then the parsers moved unchanged into `parsers/ics.js`, `csv.js`, `vcs.js`, `cc.js`, `time.js` and `index.js`; server.js requires them back. Kyle suggested using Mark's and Drew's live feeds as well: they (and Brett's eCrew feed) were downloaded on the droplet into a scratch folder, parsed before and after the move, and came out byte-identical (Mark 390 events, Drew 56, Brett 112). Nothing from them went into the repo. Schedaero stays in server.js until Kyle OKs moving it.
+
+The first attempt removed the wrong lines from server.js (two cuts done in the wrong order shifted the second by seven lines). It failed the syntax check right away, server.js was restored from git and the move redone; that's why the move script checks each boundary line before cutting.
+
+Noticed, not changed: on Drew's real feed, `autoDetectParser` picks plain `ics` over RosterBuster (the generic parser finds more events there). It only runs for parser_type `other`, and Drew's is set to `ics_rosterbuster`, so his syncs are unaffected. `parseCSV_skywest` has no users (SkyWest pilots upload .vcs) and Brett's parser_type is still `ics_scx` (same code path as `ics_ecrew`).

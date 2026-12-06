@@ -42,8 +42,9 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 |---|---|
 | `frontend/` | Frontend source: `app.template.html` (markup, CSS, head scripts) + `src/**` (the app script, split by feature) + `files.json` (join order). Built into `public/app.html` + `public/app.js` + `public/app.css` (Tailwind 3.4.17, `frontend/tailwind.config.js`) by `scripts/build-frontend.js` |
 | `public/app.html`, `public/app.js` (+ `.map`), `public/app.css`, `public/pages.css` | **Generated** from `frontend/` (committed, served as-is). Don't edit. Class names must be written out in full or Tailwind won't generate them |
-| `server.js` | Express API + all schedule parsers (ICS, CSV, VCS, Schedaero) |
-| `tests/` | `npm test`: `helpers/load-server.js` loads server.js in test mode; one `*.test.js` per area. Being split out of server.js step by step (tests, then airports, parsers, NetJets, routes, live tracking; Schedaero only with Kyle's OK) |
+| `server.js` | Express API, Schedaero sync, NetJets, live tracking |
+| `parsers/` | Schedule parsers (ICS, CSV, VCS, NetJets CC text) and their time helpers, moved from server.js. Which file holds which parser: docs/schedule-logic.md "Where the parsers live" |
+| `tests/` | `npm test`: `helpers/load-server.js` loads server.js in test mode; one `*.test.js` per area. `parsers.test.js` compares every parser's output on made-up samples (`fixtures/parsers/`) with `golden.json`. Being split out of server.js step by step (done: tests, airports, parsers; next NetJets, routes, live tracking; Schedaero only with Kyle's OK) |
 | `airports.js` | Airport database (coordinates, timezones, IATA↔ICAO from `data/`) and code helpers: `norm3Airport`, `aptKey`, `sameAirport` (when TUS=KTUS, SCE=KUNV, and why KCQF keeps its K). Moved from server.js; `tests/airports.test.js` |
 | `db.js` | SQLite init + schema migrations |
 | `dispatch.db` | SQLite database |

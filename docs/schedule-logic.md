@@ -110,11 +110,24 @@ When a pilot arrives at their home city (distinct from their airline base): look
 - `computeOffDays` flying-day detection: **excluded** (`trip === 'PERSONAL'`) — doesn't make a day "working."
 - `render()` calendar: rendered as its own color-coded type.
 
-### RosterBuster ICS parser (`parseRosterBusterICS`, server.js) — `parser_type: 'ics_rosterbuster'`
+### Where the parsers live (`parsers/`)
+
+| File | Parsers | `parser_type` |
+|---|---|---|
+| `parsers/ics.js` | `parseICS` (generic), `parseRosterBusterICS`, `parseDeltaMiCrewICS`, `parseAmericanICS`, `parseSouthwestICS`, `parseECrewICS` + `ECREW_IATA_ALIASES` | `ics`, `ics_rosterbuster`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `ics_ecrew`/`ics_scx` |
+| `parsers/csv.js` | `parseCSV` (Republic), `parseCSV_skywest` (old SkyWest CSV; SkyWest pilots upload .vcs now) | `csv_republic`, `csv_skywest` |
+| `parsers/vcs.js` | `parseVCS_skywest` | `vcs_skywest` |
+| `parsers/cc.js` | `parseCcScheduleText` (NetJets CC month, pasted or OCR'd) | `manual_netjets` |
+| `parsers/time.js` | `localTZToUTC`, `_tzFormatter`, `formatICSDatetime`, `_reservesToBaseTime` (also used by server.js) | |
+| `parsers/index.js` | `autoDetectParser` (parser_type `other`) and re-exports of everything above | |
+
+Schedaero (`parseSchedaeroData`, `importSchedaeroEvents`) is still in server.js. Every parser is pinned by `tests/parsers.test.js`: made-up sample files in `tests/fixtures/parsers/` (never real schedules, the repo is public) with their full output in `golden.json`. After an intended parser change run `UPDATE_GOLDEN=1 npm test` and read the golden.json diff before committing. For a bigger change, also compare a few live feeds before and after (download them on the droplet into a scratch folder, never into the repo).
+
+### RosterBuster ICS parser (`parseRosterBusterICS`, parsers/ics.js) — `parser_type: 'ics_rosterbuster'`
 
 A flight number ending in Z after its digits (`G74519Z`) has the Z stripped, because it can't become a callsign otherwise. Drew's feed uses a consistent emoji prefix per event type in `SUMMARY`: `✈️` = flight, `➡️ (DH)` = deadhead, `🛰` = reserve (e.g. `🛰 Long Call Reserve - LCR`). RosterBuster's `DTSTART`/`DTEND` directly *are* the on-call window for reserve (unlike eCrew's `RESR`/`RAP`, which needs the window parsed out of `DESCRIPTION`). **Any future event type using a new prefix is silently dropped** (`if (!match) continue`) — if a schedule looks like it's missing days, fetch the raw feed (`GET /api/pilots/:key/ics-url`) and check for unmatched `SUMMARY` lines before assuming the data is wrong. The post-parse trip-numbering pass only applies to flights — any new non-flight event type added here must stay excluded from it (`trip` stays `null`), same as reserve already is. History: `CLAUDE_HISTORY.md § RosterBuster ICS parser`.
 
-### Delta "MiCrew" ICS parser (`parseDeltaMiCrewICS`, server.js) — `parser_type: 'ics_delta_micrew'`
+### Delta "MiCrew" ICS parser (`parseDeltaMiCrewICS`, parsers/ics.js) — `parser_type: 'ics_delta_micrew'`
 
 Each `VEVENT` is an entire multi-day trip/pairing, not one leg — the real itinerary is free text inside `DESCRIPTION`:
 ```
@@ -134,7 +147,7 @@ Parser tracks a current calendar date that advances on each `Rpt-` line and roll
 
 iCloud publishes these as `webcal://` — `syncPilotICS()` normalizes to `https://` before fetching. Dispatches via `AIRLINE_OPTIONS`'s `icao: 'DAL'` entry. History: `CLAUDE_HISTORY.md § Delta "MiCrew" ICS parser`.
 
-### American Airlines "MobileCCI" ICS parser (`parseAmericanICS`, server.js) — `parser_type: 'ics_american'`
+### American Airlines "MobileCCI" ICS parser (`parseAmericanICS`, parsers/ics.js) — `parser_type: 'ics_american'`
 
 One `VEVENT` per flight leg (simpler than Delta/RosterBuster/eCrew):
 ```
@@ -145,7 +158,7 @@ DESCRIPTION:SEQ#: 10195\nFlight#: 478\nStations: PHL→PHX\nLocal Time: ...\nUTC
 
 **Not seen in the one feed this was built against, so not handled — get a real example before guessing**: deadhead legs, reserve/vacation/training/sick markers, equipment/tail number. Dispatches via `icao: 'AAL'`. History: `CLAUDE_HISTORY.md § American Airlines "MobileCCI" parser`.
 
-### Southwest Airlines "CrewHub BYO" ICS parser (`parseSouthwestICS`, server.js) — `parser_type: 'ics_southwest'`
+### Southwest Airlines "CrewHub BYO" ICS parser (`parseSouthwestICS`, parsers/ics.js) — `parser_type: 'ics_southwest'`
 
 Like Delta's MiCrew parser (whole multi-day trip per `VEVENT`), but `LOCATION` gives the trip number directly (`Trip: DA9X`), and **every leg's time carries its own timezone abbreviation** (`CDT`/`EDT`/`MDT`/...):
 ```
