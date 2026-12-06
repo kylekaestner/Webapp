@@ -87,11 +87,27 @@ function mergeEntry(cs, fields) {
     // Trail accumulation only for callsigns someone's actually asked about (getGroundPosition
     // starts watching lazily) — same reasoning as swim.js: don't build deep history for every
     // callsign STDDS happens to mention, only the ones CrewSync actually looks up.
-    if (_watched.has(cs) && fields.lat != null && fields.lon != null) {
-        entry.trail = entry.trail || [];
-        entry.trail.push([fields.lat, fields.lon, Date.now()]);
-        if (entry.trail.length > 4000) entry.trail.splice(0, entry.trail.length - 4000);
-    }
+    if (_watched.has(cs) && fields.lat != null && fields.lon != null) addTrailPoint(entry, fields, Date.now());
+}
+
+// Several radar sources report one aircraft near a big airport (terminal radar from more than one
+// facility, surface radar), each a second or more behind the other. Appending them all as they arrived
+// interleaved the tracks: the line jumped back and forth between them (Mack's EJA22 into MIA 12/6:
+// 524 reversals in 1,680 points, 1-4 s apart). The trail follows one source and facility at a time,
+// switches only after that one has been quiet TRAIL_SOURCE_QUIET_MS, and keeps points TRAIL_MIN_GAP_MS apart.
+const TRAIL_SOURCE_QUIET_MS = 20000;
+const TRAIL_MIN_GAP_MS = 4000;
+function addTrailPoint(entry, fields, now) {
+    const src = `${fields.source || ''}:${fields.airport || ''}`;
+    if (entry.trailSrc && entry.trailSrc !== src && now - (entry.trailSrcAt || 0) < TRAIL_SOURCE_QUIET_MS) return false;
+    entry.trailSrc = src;
+    entry.trailSrcAt = now;
+    entry.trail = entry.trail || [];
+    const last = entry.trail[entry.trail.length - 1];
+    if (last && now - last[2] < TRAIL_MIN_GAP_MS) return false;
+    entry.trail.push([fields.lat, fields.lon, now]);
+    if (entry.trail.length > 4000) entry.trail.splice(0, entry.trail.length - 4000);
+    return true;
 }
 
 function processTais(root) {
@@ -366,4 +382,4 @@ function getGroundPosition(callsign) {
     };
 }
 
-module.exports = { feedStatus: () => ({ ..._feedStat }), connect, getGroundPosition, setRelevantCallsigns, isEnabled: () => STDDS_ENABLED };
+module.exports = { feedStatus: () => ({ ..._feedStat }), connect, getGroundPosition, setRelevantCallsigns, isEnabled: () => STDDS_ENABLED, addTrailPoint };

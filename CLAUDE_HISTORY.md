@@ -504,3 +504,7 @@ The first attempt removed the wrong lines from server.js (two cuts done in the w
 Noticed, not changed: on Drew's real feed, `autoDetectParser` picks plain `ics` over RosterBuster (the generic parser finds more events there). It only runs for parser_type `other`, and Drew's is set to `ics_rosterbuster`, so his syncs are unaffected. `parseCSV_skywest` has no users (SkyWest pilots upload .vcs) and Brett's parser_type is still `ics_scx` (same code path as `ics_ecrew`).
 
 Parser cleanup the same day (Kyle's call): removed the old SkyWest CSV parser (no pilot used it; SkyWest uploads .vcs), and auto-detect now always sends a RosterBuster feed to the RosterBuster parser (by its legs or its PRODID) instead of comparing counts with the generic parser, which counted any "XXX - YYY" summary as a flight (76 vs 56 on Drew's feed). `ics_scx` stays: it's the Sun Country type, correct for Brett; the old note about Hunter being mis-set was stale (he's on Delta). The frontend still mentions `csv_skywest` in one file-picker check, harmless.
+
+## STDDS trail comb (2026-12-06)
+
+Mack's EJA22 into MIA drew a sawtooth and doubled lines. The trail came from STDDS: 1,680 points with 524 sharp reversals 1-4 s apart, i.e. more than one radar source reporting the jet, each slightly behind, all appended as they arrived. Fixed by keeping the trail on one source+facility at a time (switch after 20 s quiet) and 4 s minimum spacing. Not checked: whether SWIM (SFDPS) shows the same at center boundaries; it also stamps arrival time.
