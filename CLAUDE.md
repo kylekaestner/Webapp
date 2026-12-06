@@ -44,6 +44,7 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 | `public/app.html`, `public/app.js` (+ `.map`), `public/app.css`, `public/pages.css` | **Generated** from `frontend/` (committed, served as-is). Don't edit. Class names must be written out in full or Tailwind won't generate them |
 | `server.js` | Express API + all schedule parsers (ICS, CSV, VCS, Schedaero) |
 | `tests/` | `npm test`: `helpers/load-server.js` loads server.js in test mode; one `*.test.js` per area. Being split out of server.js step by step (tests, then airports, parsers, NetJets, routes, live tracking; Schedaero only with Kyle's OK) |
+| `airports.js` | Airport database (coordinates, timezones, IATA↔ICAO from `data/`) and code helpers: `norm3Airport`, `aptKey`, `sameAirport` (when TUS=KTUS, SCE=KUNV, and why KCQF keeps its K). Moved from server.js; `tests/airports.test.js` |
 | `db.js` | SQLite init + schema migrations |
 | `dispatch.db` | SQLite database |
 | `feed-leg-store.js` / `feed-cache.db` | TFMS/TFDM per-leg feed history, one SQLite row per leg, changed legs saved every 10s (separate DB file, git-ignored). See docs/live-tracking.md |
