@@ -39,7 +39,7 @@
                         return;
                     }
                     try {
-                        const d = await fetch(`${API_BASE}/live-position?callsign=${encodeURIComponent(cs)}${depApt ? `&origin=${encodeURIComponent(depApt)}` : ''}${arrMs ? `&arrMs=${arrMs}` : ''}${arrApt ? `&dest=${encodeURIComponent(arrApt)}` : ''}`).then(r => r.json());
+                        const d = await fetch(`${API_BASE}/live-position?callsign=${encodeURIComponent(cs)}${depMs ? `&depTime=${Math.floor(depMs / 1000)}` : ''}${depApt ? `&origin=${encodeURIComponent(depApt)}` : ''}${arrMs ? `&arrMs=${arrMs}` : ''}${arrApt ? `&dest=${encodeURIComponent(arrApt)}` : ''}`).then(r => r.json());
                         // This only ever updated the small altitude/speed text below -- the
                         // cell's own "active-leg" border/background and "IN THE AIR" label are
                         // baked in once at render() time and nothing here re-evaluated them as
@@ -103,7 +103,7 @@
                                 // this endpoint's times object, even with /api/live-position
                                 // itself already correctly origin-checked.
                                 const _arrIso = arrMs ? new Date(arrMs).toISOString() : '';
-                                const statusData = await fetch(`${API_BASE}/flight-status?callsigns=${encodeURIComponent(cs)}&origins=${encodeURIComponent(depApt || '')}&arrivals=${encodeURIComponent(_arrIso)}`).then(r => r.json());
+                                const statusData = await fetch(`${API_BASE}/flight-status?callsigns=${encodeURIComponent(cs)}&origins=${encodeURIComponent(depApt || '')}&arrivals=${encodeURIComponent(_arrIso)}&deps=${encodeURIComponent(new Date(depMs).toISOString())}`).then(r => r.json());
                                 notFoundChecked = true;
                                 _statusSeen = statusData;
                                 // Real OOOI touchdown/gate-arrival time (not an estimate) -- same

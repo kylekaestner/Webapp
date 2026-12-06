@@ -434,6 +434,7 @@
             // neither TFMS nor TFDM has anything cached for the current message at all).
             const _csArrival = new Map();
             const _csOriginDep = new Map();
+            const _csDep = new Map(); // callsign -> that leg's scheduled departure (ISO), sent as deps=
             // NetJets legs asked about one by one (callsign~origin~arrival) -- see parkedKey().
             const _njLegs = [];
             Object.entries(allPilotSegments).forEach(([key, segs]) => segs.forEach(f => {
@@ -451,6 +452,7 @@
                     if (f.departureAirport && (!_csOrigin.has(cs) || (started && d.getTime() > (_csOriginDep.get(cs) || 0)))) {
                         _csOrigin.set(cs, f.departureAirport);
                         _csArrival.set(cs, a.toISOString());
+                        _csDep.set(cs, d.toISOString()); // server applies only evidence from after this departure
                         if (started) _csOriginDep.set(cs, d.getTime());
                     }
                     if (_NJ_CS_RE.test(cs) && f.departureAirport && a) _njLegs.push(cs + '~' + f.departureAirport + '~' + a.toISOString());
@@ -469,7 +471,8 @@
                     const _csList = [..._activeCs];
                     const _originsQs = _csList.map(cs => _csOrigin.get(cs) || '').join(',');
                     const _arrivalsQs = _csList.map(cs => _csArrival.get(cs) || '').join(',');
-                    const st = await fetch(`${API_BASE}/flight-status?callsigns=${encodeURIComponent(_csList.join(','))}&origins=${encodeURIComponent(_originsQs)}&arrivals=${encodeURIComponent(_arrivalsQs)}${_njLegs.length ? '&njlegs=' + encodeURIComponent(_njLegs.join(',')) : ''}`).then(r => r.json());
+                    const _depsQs = _csList.map(cs => _csDep.get(cs) || '').join(',');
+                    const st = await fetch(`${API_BASE}/flight-status?callsigns=${encodeURIComponent(_csList.join(','))}&origins=${encodeURIComponent(_originsQs)}&arrivals=${encodeURIComponent(_arrivalsQs)}&deps=${encodeURIComponent(_depsQs)}${_njLegs.length ? '&njlegs=' + encodeURIComponent(_njLegs.join(',')) : ''}`).then(r => r.json());
                     const parkedNow = new Set(st.parked || []);
                     [..._activeCs].filter(cs => !_NJ_CS_RE.test(cs)).forEach(cs => { if (parkedNow.has(cs)) _confirmedParked.add(cs); else _confirmedParked.delete(cs); });
                     legEv = st.perLeg || {};

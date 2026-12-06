@@ -4390,11 +4390,21 @@ function unpark(cs) {
 // for an early push) is a new one. An earlier leg of a reused flight number isn't: Logan's SKW6497 flew
 // LAX->SAT then SAT->LAX on 12/5, and every poll the morning LAX->SAT row cleared the evening leg's
 // parked flag, so the map read the landed SAT->LAX as "departure due".
+// A leg scheduled after the aircraft parked, and about to leave (30 min), is a new flight even from the
+// same airport: a turn day SUS->STL->SUS->STL on one number, where only the origin used to decide.
 function unparkIfNewLeg(cs, origin, depMs = null) {
+    if (depMs != null && _parkedAt[cs] && depMs > _parkedAt[cs] + 5 * 60000 && depMs - Date.now() <= 30 * 60000) { unpark(cs); return; }
     if (!origin || !_parkedOrigin[cs] || sameAirport(origin, _parkedOrigin[cs])) return;
     if (depMs != null && _parkedAt[cs] && depMs < _parkedAt[cs] - 45 * 60000) return;
     unpark(cs);
 }
+// Is the callsign's evidence about THIS leg? A park counts only if it came after the leg's departure (a
+// park always follows its own flight's departure), and an airborne sighting only if it's no earlier than
+// 90 min before it (_everAirborneAt is the last sighting). The per-callsign state holds the latest
+// flight, so on a day with the same number and the same origin twice, the earlier flight's park or
+// sighting can't make the later leg look done or flown. No departure given = no check, as before.
+function parkedForLeg(cs, depMs) { return depMs == null || (_parkedAt[cs] || 0) >= depMs - 5 * 60000; }
+function airborneForLeg(cs, depMs) { return depMs == null || (_everAirborneAt[cs] || 0) >= depMs - 90 * 60000; }
 function isParked(cs) {
     if (!_parkedCallsigns.has(cs)) return false;
     if (Date.now() - (_parkedAt[cs] || 0) > PARKED_TTL_MS) { _parkedCallsigns.delete(cs); return false; }
@@ -5237,6 +5247,11 @@ app.get('/api/flight-status', (req, res) => {
     const arrivals = String(req.query.arrivals || '').split(',');
     const expectedArrival = {};
     list.forEach((cs, i) => { const t = arrivals[i] ? Date.parse(arrivals[i]) : NaN; if (!isNaN(t)) expectedArrival[cs] = t; });
+    // Parallel to origins: the leg's scheduled departure (ISO). See parkedForLeg()/airborneForLeg().
+    const deps = String(req.query.deps || '').split(',');
+    const expectedDep = {};
+    list.forEach((cs, i) => { const t = deps[i] ? Date.parse(deps[i]) : NaN; if (!isNaN(t)) expectedDep[cs] = t; });
+    const parkedHere = cs => isParked(cs) && parkedForLeg(cs, expectedDep[cs]);
     const notStale = cs => {
         const exp = expectedArrival[cs];
         if (!exp) return true;
@@ -5253,7 +5268,7 @@ app.get('/api/flight-status', (req, res) => {
     // overrides a genuinely still-flying aircraft -- but that same guard let a landed flight's
     // stale "live" flag block it from ever being marked completed, showing IN THE AIR instead.
     const live = list.filter(cs => {
-        if (isParked(cs)) return false;
+        if (parkedHere(cs)) return false;
         const c = _liveCache[cs];
         return c && c.data?.found && now - c.ts < 3 * 60 * 1000 && originOk(cs, c.data?.origin);
     });
@@ -5342,8 +5357,8 @@ app.get('/api/flight-status', (req, res) => {
         // past arrival, and excluding arrived legs left LBE->DJT stuck on "departure due".
         if (nl) return _tfmsLegFlown(nl);
         if (flewThenMovedOn(cs)) return true;
-        return !isParked(cs) && (
-            (_everAirborneCallsigns.has(cs) && originOk(cs, _everAirborneOrigin[cs])) ||
+        return !parkedHere(cs) && (
+            (_everAirborneCallsigns.has(cs) && originOk(cs, _everAirborneOrigin[cs]) && airborneForLeg(cs, expectedDep[cs])) ||
             (notStale(cs) && originCheckOk(cs) && /DEPARTED|EN_ROUTE|ON_FINAL/.test(tfdm.getFlightInfo(cs)?.flightState || ''))
         );
     });
@@ -5352,7 +5367,7 @@ app.get('/api/flight-status', (req, res) => {
     // taxiing in but not yet confirmed parked, instead of calling both "IN THE AIR".
     const onGround = {};
     for (const cs of live) { if (_liveCache[cs]?.data?.onGround) onGround[cs] = true; }
-    const parked = [...new Set(list)].filter(cs => njLegOf[cs] ? _njLegDone(njLegOf[cs], tfms.getAllLegTimes(cs), now) : ((isParked(cs) && originCheckOk(cs)) || flewThenMovedOn(cs)));
+    const parked = [...new Set(list)].filter(cs => njLegOf[cs] ? _njLegDone(njLegOf[cs], tfms.getAllLegTimes(cs), now) : ((parkedHere(cs) && originCheckOk(cs)) || flewThenMovedOn(cs)));
     // Per-leg answers for NetJets legs (njlegs=callsign~origin~arrival,...), keyed the same way --
     // the day map asks about every leg of the day separately, since one callsign flies them all.
     // "live" belongs only to the leg actually being flown (most recently departed / on radar, not
@@ -5400,7 +5415,7 @@ app.get('/api/live-position', async (req, res) => {
 
     // If the server already confirmed this callsign parked, tell the client immediately
     // so it can clean up even if the scheduled arrival time hasn't passed yet.
-    if (!isNetjetsLeg && isParked(callsign)) {
+    if (!isNetjetsLeg && isParked(callsign) && parkedForLeg(callsign, sinceUnixSec ? sinceUnixSec * 1000 : null)) {
         const sw = swim.getSwimPosition(callsign);
         unparkIfNewLeg(callsign, knownOrigin || sw?.origin, sinceUnixSec ? sinceUnixSec * 1000 : null);
         if (isParked(callsign)) {

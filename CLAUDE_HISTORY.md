@@ -468,3 +468,7 @@ James, at NetJets training in Columbus (logged ISP->JFK->CMH on 12/1, deadhead C
 ## Earlier leg cleared a later leg's parked flag (2026-12-06)
 
 Logan's SKW6497 flew LAX→SAT, then SAT→LAX the same day. SAT→LAX parked at LAX (flight_log has it), but the map said "departure due". The background poller runs `unparkIfNewLeg()` for every row in its window. The morning LAX→SAT row had origin LAX, not the parked SAT, so it was taken for a new leg and cleared the flag on every poll. Now only a leg departing after the parked flight landed can clear it. Kyle pointed out that this keeps recurring (his SJJ turns, where the aircraft never shuts down). The lasting fix is per-leg live evidence for all flights, as NetJets already has.
+
+## Same-number legs: evidence must postdate the leg (2026-12-06)
+
+Kyle asked for the lasting fix to same-number legs, after Logan's 6497 and his own SJJ turns where the jet never shuts down. The per-callsign parked and airborne state is still kept, but every reader now asks whether the evidence is about this leg. A park counts only if it came after the leg's departure, and an airborne sighting only if it's no earlier than 90 min before it. A leg about to depart clears an older park from any origin. Considered and set aside: a per-run log of every takeoff. It would need its own table and new answers on both ends, and the time rule covers the same cases with far less change to core tracking.
