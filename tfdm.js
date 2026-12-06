@@ -341,7 +341,11 @@ function processOneMessage(msgObj) {
     }
 }
 
+// For the admin dashboard's system health: is the session up, and when did it last hear anything.
+const _feedStat = { up: false, upAt: null, downAt: null, lastMsgAt: null, count: 0, lastError: null };
+
 function handleMessage(xmlText) {
+    _feedStat.lastMsgAt = Date.now(); _feedStat.count++;
     // Same cheap pre-filter as swim.js/stdds.js/tfms.js -- see swim.js's handleMessage comment
     // for the production incident this exists to prevent. Skipped only once _relevantCallsigns is
     // actually set; null means the startup grace window, same as every other feed here.
@@ -423,14 +427,14 @@ function connect() {
         return;
     }
 
-    session.on(solace.SessionEventCode.UP_NOTICE, () => {
+    session.on(solace.SessionEventCode.UP_NOTICE, () => { _feedStat.up = true; _feedStat.upAt = Date.now();
         console.log('[TFDM] session up, binding to queue', TFDM_QUEUE);
         startConsumer();
     });
-    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => {
+    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => { _feedStat.up = false; _feedStat.downAt = Date.now(); _feedStat.lastError = String(e?.message || e || 'connect failed').slice(0, 200);
         console.error('[TFDM] connect failed:', e?.message || e);
     });
-    session.on(solace.SessionEventCode.DISCONNECTED, () => {
+    session.on(solace.SessionEventCode.DISCONNECTED, () => { _feedStat.up = false; _feedStat.downAt = Date.now();
         console.warn('[TFDM] session disconnected');
         _connected = false;
     });
@@ -511,4 +515,4 @@ function getCallsignsWithLegs() {
     }).sort((a, b) => b.lastMs - a.lastMs);
 }
 
-module.exports = { legsReady: () => _legStore.isReady(), connect, getFlightInfo, getAllLegs, getCallsignsWithLegs, setRelevantCallsigns, isEnabled: () => TFDM_ENABLED };
+module.exports = { feedStatus: () => ({ ..._feedStat }), legsReady: () => _legStore.isReady(), connect, getFlightInfo, getAllLegs, getCallsignsWithLegs, setRelevantCallsigns, isEnabled: () => TFDM_ENABLED };

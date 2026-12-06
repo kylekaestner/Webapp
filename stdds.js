@@ -196,7 +196,11 @@ function processSurfaceMovementEvent(root) {
     mergeEntry(cs, fields);
 }
 
+// For the admin dashboard's system health: is the session up, and when did it last hear anything.
+const _feedStat = { up: false, upAt: null, downAt: null, lastMsgAt: null, count: 0, lastError: null };
+
 function handleMessage(xmlText) {
+    _feedStat.lastMsgAt = Date.now(); _feedStat.count++;
     // Same fix as swim.js's handleMessage -- see its comment for the full incident writeup (this
     // unfiltered full-parse-per-message pattern pegged the production droplet's CPU at 100% and
     // took the whole server down, not just this feed). Skips the expensive xmlParser.parse() call
@@ -271,14 +275,14 @@ function connect() {
         return;
     }
 
-    session.on(solace.SessionEventCode.UP_NOTICE, () => {
+    session.on(solace.SessionEventCode.UP_NOTICE, () => { _feedStat.up = true; _feedStat.upAt = Date.now();
         console.log('[STDDS] session up, binding to queue', STDDS_QUEUE);
         startConsumer();
     });
-    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => {
+    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => { _feedStat.up = false; _feedStat.downAt = Date.now(); _feedStat.lastError = String(e?.message || e || 'connect failed').slice(0, 200);
         console.error('[STDDS] connect failed:', e?.message || e);
     });
-    session.on(solace.SessionEventCode.DISCONNECTED, () => {
+    session.on(solace.SessionEventCode.DISCONNECTED, () => { _feedStat.up = false; _feedStat.downAt = Date.now();
         console.warn('[STDDS] session disconnected');
         _connected = false;
     });
@@ -362,4 +366,4 @@ function getGroundPosition(callsign) {
     };
 }
 
-module.exports = { connect, getGroundPosition, setRelevantCallsigns, isEnabled: () => STDDS_ENABLED };
+module.exports = { feedStatus: () => ({ ..._feedStat }), connect, getGroundPosition, setRelevantCallsigns, isEnabled: () => STDDS_ENABLED };

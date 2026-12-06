@@ -739,7 +739,11 @@ function processOneFiMessage(msgObj) {
     scheduleAptcSave();
 }
 
+// For the admin dashboard's system health: is the session up, and when did it last hear anything.
+const _feedStat = { up: false, upAt: null, downAt: null, lastMsgAt: null, count: 0, lastError: null };
+
 function handleMessage(xmlText) {
+    _feedStat.lastMsgAt = Date.now(); _feedStat.count++;
     // APTC messages carry no callsign at all, so they'd always fail the relevant-callsigns
     // substring check below and never reach the parser once that check applies — checked for
     // and parsed unconditionally, ahead of that gate, same cheap-substring-first approach as
@@ -820,14 +824,14 @@ function connect() {
         return;
     }
 
-    session.on(solace.SessionEventCode.UP_NOTICE, () => {
+    session.on(solace.SessionEventCode.UP_NOTICE, () => { _feedStat.up = true; _feedStat.upAt = Date.now();
         console.log('[TFMS] session up, binding to queue', TFMS_QUEUE);
         startConsumer();
     });
-    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => {
+    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => { _feedStat.up = false; _feedStat.downAt = Date.now(); _feedStat.lastError = String(e?.message || e || 'connect failed').slice(0, 200);
         console.error('[TFMS] connect failed:', e?.message || e);
     });
-    session.on(solace.SessionEventCode.DISCONNECTED, () => {
+    session.on(solace.SessionEventCode.DISCONNECTED, () => { _feedStat.up = false; _feedStat.downAt = Date.now();
         console.warn('[TFMS] session disconnected');
         _connected = false;
     });
@@ -929,4 +933,4 @@ function getFlightTimes(callsign) {
         gateDeparture, gateArrival, runwayDeparture, runwayArrival, originalDeparture, originalArrival };
 }
 
-module.exports = { legsReady: () => _legStore.isReady(), getAircraftModel, connect, getFlightData, getFlightTimes, getAllLegTimes, getCallsignsWithLegTimes, routeDest, getAirportConfig, getAirportConfigRaw, splitRunwayConf, setRelevantCallsigns, setRelevantOrigins, isEnabled: () => TFMS_ENABLED };
+module.exports = { feedStatus: () => ({ ..._feedStat }), legsReady: () => _legStore.isReady(), getAircraftModel, connect, getFlightData, getFlightTimes, getAllLegTimes, getCallsignsWithLegTimes, routeDest, getAirportConfig, getAirportConfigRaw, splitRunwayConf, setRelevantCallsigns, setRelevantOrigins, isEnabled: () => TFMS_ENABLED };

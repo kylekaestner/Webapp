@@ -74,6 +74,7 @@ GET  /api/segments                         admin only (`requireAdmin`)
 GET/POST /api/settings/schedaero-creds     Kyle or admin: reads/saves the Schedaero session in .env (SCHEDAERO_*)
 GET/POST /api/settings/:key                admin only
 GET  /api/admin/stats                      admin only
+GET  /api/admin/attention                  admin only: needs attention, NetJets today, system health
 POST /api/early-landing                    token required in the body
 POST /api/pilots/:key/upload              upload schedule file — token required, admin-or-self
 DELETE /api/pilots/:key/segments          clear all non-manual segments — token required, admin-or-self
@@ -111,11 +112,27 @@ GET  /api/pilots/:key/here-now            debug: HERE-NOW priority-chain reimple
 
 ## Admin panel (`openAdminPanel()`, frontend/src/admin/admin.js)
 
-Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard tab switcher (`switchAdminTab()`).
+Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard/Intel tab switcher (`switchAdminTab()`).
 
 **Users tab**: `loadAdminUsers()` → `/api/pilots` → `renderAdminUserList()` as a responsive card grid, search box (`#admin-user-search` → `filterAdminUsers()`).
 
-**Dashboard tab**: app stats — total segments, pilots, segments per pilot, last sync times.
+**Dashboard tab**: `/api/admin/stats` plus `/api/admin/attention` (admin only), fetched together. The three sections at the top come from `/api/admin/attention` (`_renderAdminOps()`). If that request fails, the rest of the dashboard still shows.
+- **Needs Attention**:
+  - schedules that run out early: the Off Days rule, run server-side over pilots active in the last 60 days
+  - unrecognized upload items
+  - NetJets pilots on a tour day (UTC date, like the poller) with no tail
+  - CC pilots missing this month, or next month from the 23rd
+  - a failing Schedaero check
+- **NetJets Today**: each on-tour pilot's tail, when the aircraft last moved (TFMS departure or arrival), and their legs from 12h back to 36h ahead, marked flown, due, planned or hidden.
+- **System Health**:
+  - each FAA feed's session and last message (`feedStatus()` in swim/stdds/tfms/tfdm.js)
+  - server start, memory, and `console.error` calls in 24h (counted by a wrapper in server.js)
+  - the Schedaero keepalive or auto-sync result (`_schedaeroStatus`, memory only, so it reads "not checked" right after a restart)
+  - when the crew calendar page was last built
+
+Below those are the totals (flights, airports, active this week, Crew Intel tips), feature adoption, upload activity, Crew Intel by category, top airports and usage.
+
+**Intel tab** (`loadAdminIntel()`): every Crew Intel entry from `GET /api/intel`, newest first by edit or add time, with airport, category, score, author and Delete (`DELETE /api/intel/:id`, which admin may use on any entry).
 
 **Edit/Add User modal (`#edit-user-modal`)**: view-only toggle (role='viewer', hides pilot-specific fields); airline selector determines `parser_type` (GoJet→`ics_rosterbuster`, SkyWest→`vcs_skywest`, Republic→`csv`, Sun Country→`ics_scx`, Atlas Air→`ics_ecrew`, Delta→`ics_delta_micrew`, American→`ics_american`, Southwest→`ics_southwest`, SpiritJets(corporate)→`schedaero`, NetJets(admin-only)→`manual_netjets`, Other→`other`); friends toggle list (`#edit-user-friends-section`); `saveUser()` → POST/PUT `/api/pilots`; after save alerts the generated `?u=TOKEN` personal link.
 

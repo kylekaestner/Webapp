@@ -1306,6 +1306,7 @@
         <div class="flex gap-2 px-4 md:px-8 pb-4">
             <button id="admin-tab-users" onclick="switchAdminTab('users')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Users</button>
             <button id="admin-tab-dashboard" onclick="switchAdminTab('dashboard')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Dashboard</button>
+            <button id="admin-tab-intel" onclick="switchAdminTab('intel')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Intel</button>
         </div>
     </div>
     <div id="admin-user-list" class="overflow-y-auto flex-1 min-h-0 p-4 md:p-8" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))">
@@ -1318,6 +1319,8 @@
         </div>
     </div>
     <div id="admin-dashboard-pane" class="hidden overflow-y-auto flex-1 min-h-0 p-4 md:p-8 space-y-5 max-w-5xl mx-auto w-full" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))"></div>
+    <!-- Most recent Crew Intel entries, newest first (loadAdminIntel) -->
+    <div id="admin-intel-pane" class="hidden overflow-y-auto flex-1 min-h-0 p-4 md:p-8 space-y-2 max-w-5xl mx-auto w-full" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))"></div>
 </div>
 
 <!-- Edit / Add User Modal — full-page takeover, matching the admin panel's shell -->

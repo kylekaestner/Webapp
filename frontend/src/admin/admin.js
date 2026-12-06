@@ -7,16 +7,52 @@ async function openAdminPanel(tab = 'users') {
         }
 
         async function switchAdminTab(tab) {
-            const isUsers = tab === 'users';
-            const usersBtn = document.getElementById('admin-tab-users');
-            const dashBtn  = document.getElementById('admin-tab-dashboard');
-            usersBtn.className = `flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors ${isUsers ? 'bg-indigo-600 text-white' : 'bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'}`;
-            dashBtn.className  = `flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors ${!isUsers ? 'bg-indigo-600 text-white' : 'bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'}`;
-            document.getElementById('admin-user-list').classList.toggle('hidden', !isUsers);
-            document.getElementById('admin-dashboard-pane').classList.toggle('hidden', isUsers);
-            document.getElementById('admin-add-user-btn').classList.toggle('hidden', !isUsers);
-            if (isUsers) await loadAdminUsers();
-            else await loadAdminDashboard();
+            const tabs = { users: 'admin-user-list', dashboard: 'admin-dashboard-pane', intel: 'admin-intel-pane' };
+            if (!tabs[tab]) tab = 'users';
+            for (const [t, pane] of Object.entries(tabs)) {
+                document.getElementById(`admin-tab-${t}`).className = `flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors ${t === tab ? 'bg-indigo-600 text-white' : 'bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'}`;
+                document.getElementById(pane).classList.toggle('hidden', t !== tab);
+            }
+            document.getElementById('admin-add-user-btn').classList.toggle('hidden', tab !== 'users');
+            if (tab === 'users') await loadAdminUsers();
+            else if (tab === 'dashboard') await loadAdminDashboard();
+            else await loadAdminIntel();
+        }
+
+        // Intel tab: every Crew Intel entry, newest first (added or edited), with Delete.
+        async function loadAdminIntel() {
+            const pane = document.getElementById('admin-intel-pane');
+            pane.innerHTML = '<div class="flex items-center justify-center gap-2 py-8 text-zinc-500 text-xs font-bold"><div class="spinner"></div><span>Loading…</span></div>';
+            let rows;
+            try { rows = await fetch(`${API_BASE}/intel?token=${encodeURIComponent(myToken)}`).then(r => r.json()); }
+            catch { pane.innerHTML = '<div class="text-red-400 text-xs font-bold py-6 text-center">Failed to load Crew Intel</div>'; return; }
+            const when = r => Date.parse(String(r.updated_at || r.created_at || '').replace(' ', 'T') + 'Z') || 0;
+            rows = (rows || []).slice().sort((a, b) => when(b) - when(a));
+            const catColor = { hotel: '#3b82f6', food: '#f59e0b', activity: '#22c55e', tip: '#a78bfa' };
+            pane.innerHTML = `<div class="text-[10px] text-zinc-500 mb-2">${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}, newest first</div>` + (rows.length ? rows.map(r => {
+                const added = Date.parse(String(r.created_at || '').replace(' ', 'T') + 'Z'), edited = when(r) > added + 60000;
+                return `<div class="rounded-xl p-3.5 space-y-1" style="background:#111113;border:1px solid #1c1c1f">
+                    <div class="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide">
+                        <span class="text-white">${escapeHtml(aptLabel(r.airport_code))}</span>
+                        <span style="color:${catColor[r.category] || '#a1a1aa'}">${escapeHtml(r.category || '')}</span>
+                        <span class="text-zinc-500 normal-case font-bold">${r.score > 0 ? '+' : ''}${r.score || 0}</span>
+                        <span class="flex-1"></span>
+                        <button onclick="adminDeleteIntel(${Number(r.id)})" class="text-[10px] font-black uppercase text-zinc-500 hover:text-red-400">Delete</button>
+                    </div>
+                    <div class="text-sm font-black text-zinc-100">${escapeHtml(r.title || '')}</div>
+                    ${r.body ? `<div class="text-xs text-zinc-400 whitespace-pre-line">${escapeHtml(r.body)}</div>` : ''}
+                    <div class="text-[10px] text-zinc-600">${escapeHtml(r.added_by_name || r.added_by || '')} · ${_adminAgo(added)}${edited ? ` · edited ${_adminAgo(when(r))}` : ''}</div>
+                </div>`;
+            }).join('') : '<div class="text-xs text-zinc-600 py-6 text-center">No Crew Intel yet</div>');
+        }
+
+        async function adminDeleteIntel(id) {
+            const ok = await showConfirm('Delete this Crew Intel entry?', 'It comes off the airport for everyone. This can\'t be undone.', { label: 'Delete', danger: true });
+            if (!ok) return;
+            const r = await fetch(`${API_BASE}/intel/${id}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: myToken }) }).catch(() => null);
+            if (!r || !r.ok) { showToast('Delete failed', 'error'); return; }
+            showToast('Entry deleted');
+            loadAdminIntel();
         }
 
         function closeAdminPanel() {
@@ -112,14 +148,73 @@ async function openAdminPanel(tab = 'users') {
             const pane = document.getElementById('admin-dashboard-pane');
             pane.innerHTML = '<div class="flex items-center justify-center gap-2 py-8 text-zinc-500 text-xs font-bold"><div class="spinner"></div><span>Loading…</span></div>';
             try {
-                const s = await fetch(`${API_BASE}/admin/stats?token=${encodeURIComponent(myToken)}`).then(r => r.json());
-                renderAdminDashboard(s);
+                const tok = encodeURIComponent(myToken);
+                const [s, att] = await Promise.all([
+                    fetch(`${API_BASE}/admin/stats?token=${tok}`).then(r => r.json()),
+                    // Needs attention / NetJets today / system health: shown when it loads, the rest works without it
+                    fetch(`${API_BASE}/admin/attention?token=${tok}`).then(r => r.ok ? r.json() : null).catch(() => null),
+                ]);
+                renderAdminDashboard(s, att);
             } catch (e) {
                 pane.innerHTML = '<div class="text-red-400 text-xs font-bold py-6 text-center">Failed to load stats</div>';
             }
         }
 
-        function renderAdminDashboard(s) {
+        // "3 min ago" style, for feed messages, last movement and the Schedaero check
+        function _adminAgo(ms) {
+            if (!ms) return 'never';
+            const sec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+            if (sec < 90) return `${sec}s ago`;
+            if (sec < 5400) return `${Math.round(sec / 60)} min ago`;
+            if (sec < 172800) return `${Math.round(sec / 3600)} h ago`;
+            return `${Math.round(sec / 86400)} days ago`;
+        }
+
+        // Needs attention, NetJets today and system health (GET /api/admin/attention)
+        function _renderAdminOps(att) {
+            if (!att) return `<div class="rounded-xl p-4 text-[11px] text-zinc-500" style="background:#111113;border:1px solid #1c1c1f">Couldn't load Needs Attention / NetJets / System Health.</div>`;
+            const card = (title, body) => `<div class="rounded-xl p-4 space-y-2" style="background:#111113;border:1px solid #1c1c1f">
+                <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">${title}</div>${body}</div>`;
+            const kindIcon = { schedule: '📅', parser: '⚠', netjets: '✈', cc: '🗓', schedaero: '🔑' };
+            const items = att.attention.length
+                ? att.attention.map(a => `<div class="flex items-start gap-2 text-[11px] leading-snug">
+                    <span class="shrink-0">${kindIcon[a.kind] || '•'}</span>
+                    <span>${a.name ? `<b class="text-zinc-200">${escapeHtml(a.name)}</b> · ` : ''}<span class="text-zinc-400">${escapeHtml(a.text)}</span></span>
+                  </div>`).join('')
+                : '<div class="text-[11px] text-emerald-400 font-bold">✓ Nothing needs attention</div>';
+            const stateColor = { flown: '#22c55e', due: '#f59e0b', planned: '#e4e4e7', hidden: '#71717a' };
+            const nj = att.netjets.length
+                ? att.netjets.map(p => {
+                    const head = `<div class="flex items-center justify-between text-[11px]"><b class="text-zinc-200">${escapeHtml(p.name)}</b>
+                        <span class="text-zinc-500">${p.tail ? `tail ${escapeHtml(String(p.tail))} · moved ${_adminAgo(p.lastMovedAt)}` : '<span class="text-amber-400">no tail</span>'}</span></div>`;
+                    const legs = p.legs.length ? p.legs.map(l => `<div class="flex items-center gap-2 text-[10px] font-mono pl-2">
+                        <span style="color:${stateColor[l.state] || '#e4e4e7'}">${escapeHtml(l.from || '?')}→${escapeHtml(l.to || '?')}</span>
+                        <span class="text-zinc-500">${formatTimeISO(l.dep, l.from)}</span>
+                        <span class="text-zinc-600">${l.state}</span></div>`).join('')
+                        : (p.tail ? '<div class="text-[10px] text-zinc-600 pl-2">No legs in the next 36 h</div>' : '');
+                    return `<div class="space-y-1">${head}${legs}</div>`;
+                }).join('<div class="border-t border-zinc-800/60"></div>')
+                : '<div class="text-[11px] text-zinc-600">No NetJets pilot on tour today</div>';
+            const sys = att.system;
+            const feedRows = Object.entries(sys.feeds).map(([name, f]) => {
+                const age = f.lastMsgAt ? Date.now() - f.lastMsgAt : Infinity;
+                const ok = sys.liveFeeds && f.up && age < 10 * 60000;
+                const color = !sys.liveFeeds ? '#71717a' : ok ? '#22c55e' : f.up ? '#f59e0b' : '#ef4444';
+                const txt = !sys.liveFeeds ? 'off on this server' : !f.up ? `down${f.lastError ? ': ' + escapeHtml(f.lastError) : ''}` : `last message ${_adminAgo(f.lastMsgAt)}`;
+                return `<div class="flex items-center gap-2 text-[11px]"><span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+                    <span class="text-zinc-300 w-36 shrink-0">${escapeHtml(name)}</span><span class="text-zinc-500 truncate">${txt}</span></div>`;
+            }).join('');
+            const sa = sys.schedaero;
+            const sysRows = `${feedRows}
+                <div class="text-[11px] text-zinc-400 pt-1">Server up since ${new Date(sys.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${sys.rssMb} MB memory · ${sys.errors24h} error${sys.errors24h === 1 ? '' : 's'} in 24 h</div>
+                <div class="text-[11px] text-zinc-400">Schedaero: ${sa ? `<span style="color:${sa.ok ? '#22c55e' : '#ef4444'}">${sa.ok ? 'OK' : 'failing'}</span> · ${escapeHtml(sa.msg || '')} · ${_adminAgo(sa.at)}` : 'not checked since the last restart'}</div>
+                <div class="text-[11px] text-zinc-400">Crew calendar built ${sys.crewCalendarBuilt ? _adminAgo(sys.crewCalendarBuilt) : '—'}</div>`;
+            return card(`Needs Attention${att.attention.length ? ` · ${att.attention.length}` : ''}`, items)
+                + card('NetJets Today', nj)
+                + card('System Health', sysRows);
+        }
+
+        function renderAdminDashboard(s, att) {
             const pane = document.getElementById('admin-dashboard-pane');
             const totalPilots = s.pilots.total;
             const totalFlights = (s.segments.byType.find(t => t.type === 'flight')?.count) || 0;
@@ -144,20 +239,6 @@ async function openAdminPanel(tab = 'users') {
                         <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${barColor}"></div>
                     </div>
                     <div class="text-[9px] text-zinc-600 mt-1">${escapeHtml(f.note)}</div>
-                </div>`;
-            }).join('');
-
-            // Segment type breakdown
-            const typeColors = { flight: '#3b82f6', reserve: '#f59e0b', off: '#22c55e', layover: '#a78bfa', duty: '#fb923c' };
-            const segRows = s.segments.byType.map(t => {
-                const pct = s.segments.total ? Math.round((t.count / s.segments.total) * 100) : 0;
-                const color = typeColors[t.type] || '#52525b';
-                return `<div class="flex items-center gap-3">
-                    <span class="w-16 text-[10px] font-black text-zinc-400 uppercase">${t.type}</span>
-                    <div class="flex-1 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                        <div class="h-full rounded-full" style="width:${pct}%;background:${color}"></div>
-                    </div>
-                    <span class="text-[10px] font-black text-zinc-500 w-8 text-right">${t.count}</span>
                 </div>`;
             }).join('');
 
@@ -205,12 +286,14 @@ async function openAdminPanel(tab = 'users') {
             }).join('');
 
             pane.innerHTML = `
+                ${_renderAdminOps(att)}
+
                 <!-- Stat cards -->
                 <div class="grid grid-cols-2 gap-2.5">
                     ${[
                         { label: 'Total Flights', val: totalFlights.toLocaleString(), sub: `${s.segments.manual} manual`, color: '#3b82f6' },
                         { label: 'Airports Covered', val: s.schedule.uniqueAirports, sub: 'across all schedules', color: '#a78bfa' },
-                        { label: 'Crossings Found', val: s.crossings.total, sub: 'crossing alerts generated', color: '#f59e0b' },
+                        { label: 'Active This Week', val: s.pilots.activeLast7, sub: `of ${totalPilots} accounts opened the app`, color: '#f59e0b' },
                         { label: 'Crew Intel Tips', val: s.intel.total, sub: `across ${s.topAirports.length ? s.intel.byCategory.length : 0} categories`, color: '#22c55e' },
                     ].map(c => `<div class="rounded-xl p-3.5" style="background:#111113;border:1px solid #1c1c1f">
                         <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:${c.color}">${c.label}</div>
@@ -232,16 +315,10 @@ async function openAdminPanel(tab = 'users') {
                     <div class="text-[9px] text-zinc-600 mt-2">Schedule coverage: ${schedStr}</div>
                 </div>
 
-                <!-- Two-column: segments + crew intel -->
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div class="rounded-xl p-4 space-y-2.5" style="background:#111113;border:1px solid #1c1c1f">
-                        <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Segments by Type</div>
-                        ${segRows || '<div class="text-[10px] text-zinc-600">No data</div>'}
-                    </div>
-                    <div class="rounded-xl p-4 space-y-2.5" style="background:#111113;border:1px solid #1c1c1f">
-                        <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Crew Intel</div>
-                        ${intelRows}
-                    </div>
+                <!-- Crew intel -->
+                <div class="rounded-xl p-4 space-y-2.5" style="background:#111113;border:1px solid #1c1c1f">
+                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Crew Intel</div>
+                    ${intelRows}
                 </div>
 
                 <!-- Top airports -->

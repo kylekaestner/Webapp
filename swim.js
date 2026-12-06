@@ -455,7 +455,11 @@ function processOneMessage(msgObj) {
     }
 }
 
+// For the admin dashboard's system health: is the session up, and when did it last hear anything.
+const _feedStat = { up: false, upAt: null, downAt: null, lastMsgAt: null, count: 0, lastError: null };
+
 function handleMessage(xmlText) {
+    _feedStat.lastMsgAt = Date.now(); _feedStat.count++;
     // SFDPS is NATIONWIDE en-route traffic -- every IFR flight over the US, not just the handful
     // CrewSync actually cares about. The real per-flight filter below (_relevantCallsigns) only
     // runs AFTER a message is already fully parsed into a JS object tree, so every single batch
@@ -549,14 +553,14 @@ function connect() {
         return;
     }
 
-    session.on(solace.SessionEventCode.UP_NOTICE, () => {
+    session.on(solace.SessionEventCode.UP_NOTICE, () => { _feedStat.up = true; _feedStat.upAt = Date.now();
         console.log('[SWIM] SFDPS session up, binding to queue', SFDPS_QUEUE);
         startConsumer();
     });
-    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => {
+    session.on(solace.SessionEventCode.CONNECT_FAILED_ERROR, (e) => { _feedStat.up = false; _feedStat.downAt = Date.now(); _feedStat.lastError = String(e?.message || e || 'connect failed').slice(0, 200);
         console.error('[SWIM] SFDPS connect failed — ADS-B remains the live position source:', e?.message || e);
     });
-    session.on(solace.SessionEventCode.DISCONNECTED, () => {
+    session.on(solace.SessionEventCode.DISCONNECTED, () => { _feedStat.up = false; _feedStat.downAt = Date.now();
         console.warn('[SWIM] SFDPS session disconnected — ADS-B is now the live position source until it recovers');
         _connected = false;
     });
@@ -686,4 +690,4 @@ function callsignForGufi(gufi) {
     return null;
 }
 
-module.exports = { connect, getSwimPosition, setRelevantCallsigns, callsignForGufi, getRouteForLeg, getAircraftType, isEnabled: () => SWIM_ENABLED };
+module.exports = { feedStatus: () => ({ ..._feedStat }), connect, getSwimPosition, setRelevantCallsigns, callsignForGufi, getRouteForLeg, getAircraftType, isEnabled: () => SWIM_ENABLED };

@@ -18,6 +18,18 @@ const swim = require('./swim');
 const stdds = require('./stdds');
 const tfms = require('./tfms');
 const tfdm = require('./tfdm');
+// Admin dashboard: the Schedaero session's last check, and console.error calls in the last 24h.
+let _schedaeroStatus = null;
+const _errorTimes = [];
+{
+    const _origError = console.error.bind(console);
+    console.error = (...args) => {
+        const t = Date.now();
+        _errorTimes.push(t);
+        while (_errorTimes.length && _errorTimes[0] < t - 86400000) _errorTimes.shift();
+        _origError(...args);
+    };
+}
 const navdata = require('./navdata');
 const vnas = require('./vnas');
 _bootMark('modules + feed caches loaded');
@@ -7943,6 +7955,89 @@ function logEvent(pilotKey, event) {
 }
 
 // Admin dashboard stats
+// Admin dashboard: what needs attention, NetJets today, and system health. Admin only. Read-only.
+app.get('/api/admin/attention', requireAdmin, async (req, res) => {
+    const db = getDB();
+    const q = (sql, p = []) => new Promise(ok => db.all(sql, p, (e, r) => ok(e ? [] : (r || []))));
+    try {
+        const now = Date.now(), today = new Date().toISOString().slice(0, 10);
+        const pilots = await q(`SELECT id, pilot_key, name, parser_type, parser_warnings, last_active, cc_variant FROM pilots WHERE pilot_key != 'admin' AND (role IS NULL OR role != 'viewer')`);
+        const attention = [];
+
+        // 1. Schedules that run out early: same rule as Off Days' warning (docs/schedule-logic.md). A pilot's
+        // upload covers to the end of the month of their last working day; flagged more than 7 days short of
+        // the median coverage of uploaders whose schedule still reaches today. Pilots active in the last
+        // 60 days only; NetJets and Schedaero schedules don't come from uploads.
+        const lastWork = await q(`SELECT pilot_id, MAX(substr(departure_time, 1, 10)) AS last FROM segments
+            WHERE type IN ('flight','reserve','ground','training') AND COALESCE(trip,'') NOT IN ('PERSONAL','COMMUTE') AND COALESCE(auto_leg_cancelled,0)=0 GROUP BY pilot_id`);
+        const lastBy = Object.fromEntries(lastWork.map(r => [r.pilot_id, r.last]));
+        const coverEnd = d => { if (!d) return null; const [y, m] = d.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+        const uploaders = pilots.filter(p => !['manual_netjets', 'schedaero'].includes(p.parser_type)
+            && p.last_active && now - Date.parse(p.last_active) < 60 * 86400000);
+        const ends = uploaders.map(p => coverEnd(lastBy[p.id])).filter(e => e && e >= today).sort();
+        const ref = ends.length ? ends[Math.floor((ends.length - 1) / 2)] : null;
+        if (ref) for (const p of uploaders) {
+            const end = coverEnd(lastBy[p.id]);
+            if (!end || (Date.parse(ref) - Date.parse(end)) / 86400000 > 7)
+                attention.push({ kind: 'schedule', pilotKey: p.pilot_key, name: p.name, text: end ? `Schedule ends ${end} (crew goes to ${ref})` : 'No schedule uploaded' });
+        }
+
+        // 2. Unrecognized items from a pilot's last upload or sync
+        for (const p of pilots) {
+            let w = []; try { w = p.parser_warnings ? JSON.parse(p.parser_warnings) : []; } catch { w = []; }
+            if (w.length) attention.push({ kind: 'parser', pilotKey: p.pilot_key, name: p.name, text: `${w.length} unrecognized item${w.length === 1 ? '' : 's'} in the last upload` });
+        }
+
+        // 3 + NetJets today: on a tour today (UTC date, as the poller uses), with or without a tail
+        const nj = pilots.filter(p => p.parser_type === 'manual_netjets');
+        const netjets = [];
+        for (const p of nj) {
+            const tourStart = await new Promise(ok => _netjetsTourStartServer(db, p.id, today, ok));
+            if (!tourStart) continue;
+            const tailRow = (await q(`SELECT tail, start_airport FROM pilot_tour_tail WHERE pilot_id=? AND tour_start_date=?`, [p.id, tourStart]))[0];
+            if (!tailRow?.tail) { attention.push({ kind: 'netjets', pilotKey: p.pilot_key, name: p.name, text: `On tour (since ${tourStart}) with no tail saved` }); netjets.push({ pilotKey: p.pilot_key, name: p.name, tourStart, tail: null, legs: [] }); continue; }
+            const cs = ejaFlightNumber(String(tailRow.tail).toUpperCase().trim());
+            const from = new Date(now - 12 * 3600000).toISOString(), to = new Date(now + 36 * 3600000).toISOString();
+            const legs = await q(`SELECT departure_time, arrival_time, departure_airport, arrival_airport, auto_leg_complete, auto_leg_cancelled
+                FROM segments WHERE pilot_id=? AND auto_leg_key LIKE ? AND departure_time BETWEEN ? AND ? ORDER BY departure_time`, [p.id, `${cs}|${tourStart}|%`, from, to]);
+            const legTimes = cs ? tfms.getAllLegTimes(cs) : [];
+            const moved = legTimes.filter(t => t.departedAt || t.arrivedAt).map(t => t.arrivedAt || t.departedAt);
+            netjets.push({ pilotKey: p.pilot_key, name: p.name, tourStart, tail: tailRow.tail, callsign: cs,
+                lastMovedAt: moved.length ? Math.max(...moved) : null,
+                legs: legs.map(l => ({ dep: l.departure_time, arr: l.arrival_time, from: norm3Airport(l.departure_airport), to: norm3Airport(l.arrival_airport),
+                    state: l.auto_leg_cancelled ? 'hidden' : l.auto_leg_complete ? 'flown' : Date.parse(l.departure_time) <= now ? 'due' : 'planned' })) });
+        }
+
+        // 4. CC pilots missing a month: next month from the 23rd on, and the current month if never uploaded
+        const ym = d => d.toISOString().slice(0, 7);
+        const thisM = ym(new Date()), nextD = new Date(); nextD.setUTCDate(1); nextD.setUTCMonth(nextD.getUTCMonth() + 1);
+        const nextM = ym(nextD);
+        for (const p of nj) {
+            const months = new Set((await q(`SELECT DISTINCT substr(date,1,7) AS m FROM pilot_cc_schedule_day WHERE pilot_id=?`, [p.id])).map(r => r.m));
+            if (!months.size && !p.cc_variant) continue; // on a 7&7 / 8&6 line, not CC
+            if (!months.has(thisM)) attention.push({ kind: 'cc', pilotKey: p.pilot_key, name: p.name, text: `No CC schedule for ${thisM}` });
+            else if (new Date().getUTCDate() >= 23 && !months.has(nextM)) attention.push({ kind: 'cc', pilotKey: p.pilot_key, name: p.name, text: `No CC schedule yet for ${nextM}` });
+        }
+
+        // 5. Schedaero session (Kyle's company sync)
+        if (_schedaeroStatus && !_schedaeroStatus.ok) attention.push({ kind: 'schedaero', text: `Schedaero check failed: ${_schedaeroStatus.msg}` });
+
+        // System health
+        const feeds = {};
+        for (const [name, m] of [['SWIM (en route)', swim], ['STDDS (surface)', stdds], ['TFMS (flight plans)', tfms], ['TFDM (towers)', tfdm]])
+            feeds[name] = { enabled: typeof m.isEnabled === 'function' ? !!m.isEnabled() : true, ...(typeof m.feedStatus === 'function' ? m.feedStatus() : {}) };
+        let crewCalendarBuilt = null;
+        try { crewCalendarBuilt = fs.statSync(path.join(process.env.CREW_CALENDAR_DIR || path.join(__dirname, '..', 'crew-calendar'), 'crew-calendar.html')).mtimeMs; } catch (_) {}
+        const mem = process.memoryUsage();
+        res.json({
+            attention, netjets,
+            system: { feeds, liveFeeds: process.env.LIVE_FEEDS === '1', startedAt: now - Math.round(process.uptime() * 1000),
+                rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576),
+                errors24h: _errorTimes.filter(t => t > now - 86400000).length, schedaero: _schedaeroStatus, crewCalendarBuilt },
+        });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/admin/stats', requireAdmin, (req, res) => {
     const db = getDB();
     const q  = (sql, p = []) => new Promise((ok, fail) => db.all(sql, p, (e, r) => e ? fail(e) : ok(r)));
@@ -8086,10 +8181,12 @@ async function autoSyncKyleSchedaero() {
             totalAdded += await importSchedaeroEvents(db, pilot.id, events, d.getMonth() + 1, d.getFullYear());
         } catch (e) {
             console.error(`[auto-sync] kyle (Schedaero) failed:`, e.message);
+            _schedaeroStatus = { ok: false, at: Date.now(), msg: e.message };
             return;
         }
     }
     console.log(`[auto-sync] kyle (Schedaero): ${totalAdded} segments`);
+    _schedaeroStatus = { ok: true, at: Date.now(), msg: `synced, ${totalAdded} segments` };
 }
 
 async function autoSyncAll() {
@@ -8124,8 +8221,10 @@ setInterval(async () => {
     try {
         await fetchSchedaeroMonth(creds.cookie, creds.url, creds.apiToken, now.getMonth() + 1, now.getFullYear());
         console.log('[SchedAero keepalive] session still active');
+        _schedaeroStatus = { ok: true, at: Date.now(), msg: 'session active' };
     } catch (e) {
         console.log(`[SchedAero keepalive] ${e.message}`);
+        _schedaeroStatus = { ok: false, at: Date.now(), msg: e.message };
     }
 }, 20 * 60 * 1000);
 
