@@ -2150,7 +2150,7 @@ function resolveNetjetsLegsForDisplay(allLegs, tfmsLegTimes) {
 
         if (dest) {
             const destDepartedMs = confirmedDepartureByOrigin.get(dest);
-            if (destDepartedMs != null && depMs >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !upcomingChain.legs.has(leg)) {
+            if (destDepartedMs != null && depMs >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlown(legTimes) && !upcomingChain.legs.has(leg)) { // same as the poller's filter
                 out.push({ origin, dest, depTime, flightState, status: 'filtered', reason: `tail already really left ${dest} before this` });
                 continue;
             }
@@ -6057,7 +6057,10 @@ async function _netjetsLegCreationPass(db, onDutyList) {
             // this candidate itself shows no real movement of its own -- it can't be a real leg.
             if (dest) {
                 const destDepartedMs = confirmedDepartureByOrigin.get(dest);
-                if (destDepartedMs != null && new Date(depTime).getTime() >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !upcomingChain.legs.has(leg)) {
+                // A leg TFMS saw really fly (departure, radar track or arrival) is never stale: TFDM can lag
+                // at AT_STAND after the jet leaves, and once it moves it's no longer on the upcoming chain.
+                // Mack's EJA22 HPN->BOS (12/6, departed 15:56Z, tracked) was hidden as it took off this way.
+                if (destDepartedMs != null && new Date(depTime).getTime() >= destDepartedMs && !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlown(legTimes) && !upcomingChain.legs.has(leg)) {
                     const skipKey = `${cs}|${origin}>${dest}@${depTime}`;
                     if (!_njFilterLogged.has(skipKey)) {
                         _njFilterLogged.add(skipKey);
