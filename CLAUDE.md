@@ -16,6 +16,7 @@ This file is the short core, loaded every session. Detail lives in topic docs, r
 - Read the relevant doc **before** changing that area, and more than one if the work crosses areas. A sentence like "see X below" in a doc may point at a section in another doc: search `docs/` for the heading.
 - These docs and this file describe **current behavior** only. After a fix, update the relevant doc in the same commit, and put the story in `CLAUDE_HISTORY.md`.
 - `server.js` is large. Use Grep for function names, don't read it sequentially. The frontend is split by feature under `frontend/src/` (see [frontend/README.md](frontend/README.md)); Grep there.
+- **Run `npm test` before deploying a server change.** `tests/*.test.js` (Node's built-in runner, nothing to install) load `server.js` in test mode (`CREWSYNC_TEST=1`: no port, no timers, no cache files, scratch databases from `CREWSYNC_DB`/`CREWSYNC_FEED_DB`) and call what it exports at the end of the file. They cover airport codes, same-number live-tracking evidence and the NetJets chain, built from real flights. Add a test for each tracking or NetJets bug you fix.
 - **`public/app.html` is generated. Never edit it.** Edit `frontend/`, run `npm run build` (or keep `npm run watch` running), and commit the rebuilt `public/app.html` with the source. The build refuses to overwrite a hand-edited app.html.
 
 ## Standing rules
@@ -42,6 +43,7 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 | `frontend/` | Frontend source: `app.template.html` (markup, CSS, head scripts) + `src/**` (the app script, split by feature) + `files.json` (join order). Built into `public/app.html` + `public/app.js` + `public/app.css` (Tailwind 3.4.17, `frontend/tailwind.config.js`) by `scripts/build-frontend.js` |
 | `public/app.html`, `public/app.js` (+ `.map`), `public/app.css`, `public/pages.css` | **Generated** from `frontend/` (committed, served as-is). Don't edit. Class names must be written out in full or Tailwind won't generate them |
 | `server.js` | Express API + all schedule parsers (ICS, CSV, VCS, Schedaero) |
+| `tests/` | `npm test`: `helpers/load-server.js` loads server.js in test mode; one `*.test.js` per area. Being split out of server.js step by step (tests, then airports, parsers, NetJets, routes, live tracking; Schedaero only with Kyle's OK) |
 | `db.js` | SQLite init + schema migrations |
 | `dispatch.db` | SQLite database |
 | `feed-leg-store.js` / `feed-cache.db` | TFMS/TFDM per-leg feed history, one SQLite row per leg, changed legs saved every 10s (separate DB file, git-ignored). See docs/live-tracking.md |

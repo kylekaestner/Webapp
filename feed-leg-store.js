@@ -13,7 +13,8 @@ const sqlite3 = require('sqlite3');
 const fs = require('fs');
 const path = require('path');
 
-const FEED_DB_PATH = path.join(__dirname, 'feed-cache.db');
+// CREWSYNC_FEED_DB: a scratch file for tests (tests/), never set on the server
+const FEED_DB_PATH = process.env.CREWSYNC_FEED_DB || path.join(__dirname, 'feed-cache.db');
 const FLUSH_MS = 10 * 1000;
 
 let _db = null;

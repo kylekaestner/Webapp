@@ -18,6 +18,9 @@ const swim = require('./swim');
 const stdds = require('./stdds');
 const tfms = require('./tfms');
 const tfdm = require('./tfdm');
+// Test mode (CREWSYNC_TEST=1, set only by tests/): loading this file starts nothing. No port, no timers,
+// no cache files, and db.js uses the CREWSYNC_DB scratch database. Tests read functions from module.exports.
+const TEST = process.env.CREWSYNC_TEST === '1';
 // Admin dashboard: the Schedaero session's last check, and console.error calls in the last 24h.
 let _schedaeroStatus = null;
 const _errorTimes = [];
@@ -1999,7 +2002,9 @@ function _njDepartedMs(l, tfmsLegTimes) {
     if (!l || l.scheduledDepMs == null) return l?.scheduledDepMs ?? null;
     const p = _tfmsPlanFor(tfmsLegTimes, l.origin, l.dest, l.scheduledDepMs);
     const dep = l.departedAt ?? p?.departedAt;
-    return Number.isFinite(dep) && Math.abs(dep - l.scheduledDepMs) <= 6 * 3600000 ? Math.max(dep, l.scheduledDepMs) : l.scheduledDepMs;
+    // The real departure itself, not the later of it and the schedule: a stale TFDM time after an early
+    // real departure (EJA23 ORF->CHS: TFDM 16:24Z, departed 15:15Z) pushed the chain past CHS->PHL (15:30Z).
+    return Number.isFinite(dep) && Math.abs(dep - l.scheduledDepMs) <= 6 * 3600000 ? dep : l.scheduledDepMs;
 }
 
 function _tfmsOnlyFlownLegs(tfdmLegs, tfmsLegTimes, minDepMs, rows = [], startFrom = null) {
@@ -4178,6 +4183,7 @@ function loadTrailCache() {
 
 let _saveTrailTimer = null;
 function scheduleTrailSave() {
+    if (TEST) return;
     clearTimeout(_saveTrailTimer);
     _saveTrailTimer = setTimeout(() => {
         const data = {};
@@ -4304,6 +4310,7 @@ try {
 } catch (_) {}
 let _parkedSaveTimer = null;
 function scheduleParkedSave() {
+    if (TEST) return;
     if (_parkedSaveTimer) return;
     _parkedSaveTimer = setTimeout(() => {
         _parkedSaveTimer = null;
@@ -4387,8 +4394,8 @@ function restoreFromFlightLog() {
             }
         });
 }
-setTimeout(() => { restoreFromFlightLog(); restoreLegHistory(); pruneFlightLog(); }, 1500);
-setInterval(pruneFlightLog, 6 * 60 * 60 * 1000);
+if (!TEST) setTimeout(() => { restoreFromFlightLog(); restoreLegHistory(); pruneFlightLog(); }, 1500);
+if (!TEST) setInterval(pruneFlightLog, 6 * 60 * 60 * 1000);
 function unpark(cs) {
     _parkedCallsigns.delete(cs); delete _parkedAt[cs]; delete _parkedOrigin[cs];
     scheduleParkedSave();
@@ -4470,6 +4477,7 @@ try {
 } catch (_) {}
 let _airSaveTimer = null;
 function scheduleAirborneSave() {
+    if (TEST) return;
     if (_airSaveTimer) return;
     _airSaveTimer = setTimeout(() => {
         _airSaveTimer = null;
@@ -5618,7 +5626,7 @@ function _recordRouteDuration(origin, dest, minutes) {
     const rec = _routeDurations[key] || (_routeDurations[key] = { count: 0, totalMinutes: 0 });
     rec.count++;
     rec.totalMinutes += minutes;
-    if (!_routeDurationsSaveTimer) {
+    if (!_routeDurationsSaveTimer && !TEST) {
         _routeDurationsSaveTimer = setTimeout(() => {
             _routeDurationsSaveTimer = null;
             try { fs.writeFileSync(ROUTE_DURATIONS_PATH, JSON.stringify(_routeDurations)); } catch (_) {}
@@ -5840,7 +5848,7 @@ function _saveNetjetsTailPositions() {
     }
     _njPositionsSince = startedAt - 60000;
 }
-setInterval(() => { try { _saveNetjetsTailPositions(); } catch (e) { console.error('[NetJets] tail positions:', e.message); } }, 5 * 60 * 1000);
+if (!TEST) setInterval(() => { try { _saveNetjetsTailPositions(); } catch (e) { console.error('[NetJets] tail positions:', e.message); } }, 5 * 60 * 1000);
 // Where the chain starts when nothing has moved this tour: the tail's last known position, or the pilot's
 // start airport when nothing is filed out of that (a ferry the feeds missed, or no position at all). Never
 // the start airport first: the aircraft often hasn't reached it yet (EJA17 at HOU, Mack starting at FTW).
@@ -6408,8 +6416,8 @@ function checkNetjetsTourReminders() {
         });
     });
 }
-setTimeout(checkNetjetsTourReminders, 10000);
-setInterval(checkNetjetsTourReminders, 6 * 60 * 60 * 1000);
+if (!TEST) setTimeout(checkNetjetsTourReminders, 10000);
+if (!TEST) setInterval(checkNetjetsTourReminders, 6 * 60 * 60 * 1000);
 
 async function runActiveFlightPoller() {
     const db = getDB();
@@ -6629,9 +6637,9 @@ async function runActiveFlightPoller() {
     );
 }
 
-setInterval(runActiveFlightPoller, 15000);
+if (!TEST) setInterval(runActiveFlightPoller, 15000);
 // Run once at startup so the first client poll already has trail data
-setTimeout(runActiveFlightPoller, 3000);
+if (!TEST) setTimeout(runActiveFlightPoller, 3000);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -8152,7 +8160,7 @@ app.use((err, req, res, next) => {
     res.status(400).json({ error: 'Invalid JSON' });
 });
 
-app.listen(PORT, () => {
+if (!TEST) app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     _bootMark('listening');
     // Only the droplet connects. These logins are shared, so a local server on the same .env would
@@ -8258,10 +8266,10 @@ function scheduleNextSync() {
     setTimeout(() => { autoSyncAll(); scheduleNextSync(); }, delay);
 }
 
-scheduleNextSync();
+if (!TEST) scheduleNextSync();
 
 // Keepalive — ping Schedaero every 20 min with stored creds so the session never expires
-setInterval(async () => {
+if (!TEST) setInterval(async () => {
     const creds = getSchedaeroCreds();
     if (!creds.cookie || !creds.url || !creds.apiToken) return;
     const now = new Date();
@@ -8279,7 +8287,7 @@ setInterval(async () => {
 // (2026-11-03: four kills in six minutes, cause never proven). Every 5 minutes normally, every 15
 // seconds above 500 MB. heap vs ext/buf separates JS objects from Solace's buffers, feeds shows a
 // backlog, and lag shows the event loop being blocked.
-{
+if (!TEST) {
     const { getFeedDepths } = require('./feed-queue');
     const TICK_MS = 15000, HIGH_RSS_MB = 500;
     const mb = n => Math.round(n / 1048576);
@@ -8294,3 +8302,13 @@ setInterval(async () => {
         console.log(`[mem] rss=${mb(m.rss)} heap=${mb(m.heapUsed)}/${mb(m.heapTotal)} ext=${mb(m.external)} buf=${mb(m.arrayBuffers)} lag=${lag}ms feeds=${feeds} live=${Object.keys(_liveCache).length} trailPts=${trailPts}`);
     }, TICK_MS);
 }
+
+// What tests/ use. Only in test mode, so nothing changes for the running server.
+if (TEST) module.exports = {
+    app,
+    norm3Airport, sameAirport, aptKey,
+    unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
+    _njDepartedMs, _tfmsLegFlown, _tfmsLegFlownNear, _tfmsLegCancelled, _tfmsPlanFor,
+    _netjetsTailElsewhere, _netjetsUpcomingChain, _tfmsOnlyFlownLegs, _findExistingNetjetsLeg, _njChainStart,
+    state: { _parkedAt, _parkedOrigin, _parkedCallsigns, _everAirborneAt, _everAirborneOrigin, _everAirborneCallsigns },
+};

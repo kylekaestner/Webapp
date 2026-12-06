@@ -2,7 +2,8 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const crypto = require('crypto');
 
-const DB_PATH = path.join(__dirname, 'dispatch.db');
+// CREWSYNC_DB: a scratch database for tests (tests/), never set on the server
+const DB_PATH = process.env.CREWSYNC_DB || path.join(__dirname, 'dispatch.db');
 
 function generateToken() {
     // 12-char URL-safe token — hard to guess, easy to share
