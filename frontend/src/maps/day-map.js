@@ -164,7 +164,10 @@
         }
         // isActive(f, depUTC, arrUTC, callsign): is this flight in the air now. The day map passes its own
         // _legState check (it needs that render's live evidence); anything else gets isFlightStillActive().
-        function _pilotHereNow(pilotKey, now2 = new Date(), segs = _hereNowSegs(pilotKey), isActive = null) {
+        // isDone(f, depUTC, arrUTC, callsign): has this leg really landed (live evidence), before its scheduled
+        // arrival. The day map passes its _legState check, so the pin moves on touchdown, not at the schedule
+        // (Logan's SKW6315 landed TUS 05:16Z, pin stayed at LAX until the 05:36Z scheduled arrival).
+        function _pilotHereNow(pilotKey, now2 = new Date(), segs = _hereNowSegs(pilotKey), isActive = null, isDone = null) {
             if (!segs) return null;
             isActive = isActive || ((f, d, a, cs) => isFlightStillActive(d?.getTime(), a?.getTime(), now2.getTime(), cs, f.departureAirport));
             const homeCode = PILOT_HOME[pilotKey] || null;
@@ -274,7 +277,8 @@
                 if (_isLandedEarly(cs, a?.getTime())) return true;
                 const d = flightUTCTime(f.departureTime, f.departureAirport);
                 if (d && d > now2) return false; // hasn't departed yet — can't be completed
-                return a && a <= now2;
+                if (a && a <= now2) return true;
+                return !!(isDone && d && isDone(f, d, a, cs));
             });
             let lastFlight     = completedFlights[completedFlights.length - 1] || null;
             let lastArrival    = lastFlight?.arrivalAirport?.toUpperCase() || null;
@@ -725,8 +729,10 @@
                             popupExtra: `<div style="font-size:12px;color:#c4b5fd">${code} · ${label}</div>`
                         });
                     };
+                    const _st = (f, d, a, cs) => _legState(cs, d?.getTime(), a?.getTime(), false, pilotKey, f.departureAirport).state;
                     const here = _pilotHereNow(pilotKey, now2, segs,
-                        (f, d, a, cs) => _legState(cs, d?.getTime(), a?.getTime(), false, pilotKey, f.departureAirport).state === 'active');
+                        (f, d, a, cs) => _st(f, d, a, cs) === 'active',
+                        (f, d, a, cs) => _st(f, d, a, cs) === 'completed');
                     if (!here || here.airborne) return;
                     pushPin(here.code, here.label);
                 });

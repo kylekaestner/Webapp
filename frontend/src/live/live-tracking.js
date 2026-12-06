@@ -433,6 +433,24 @@
                             finishTracking(early, true);
                             return;
                         }
+                        // No position at all: the airline's own touchdown time (TFMS airlineOnTime) still says when it
+                        // landed. Checked on the 3rd miss, then every 6th. Logan's SKW6315 had no position the whole
+                        // flight and stayed green on the Route Map until its scheduled arrival, 20 min after landing.
+                        if (!_isNetjetsLeg && scheduledArrUTC && (missCount === 3 || (missCount > 3 && missCount % 6 === 0))) {
+                            try {
+                                const qs = `callsigns=${encodeURIComponent(callsign)}&origins=${encodeURIComponent(depAirportCode || '')}&arrivals=${encodeURIComponent(scheduledArrUTC.toISOString())}&deps=${encodeURIComponent(scheduledDepUTC ? scheduledDepUTC.toISOString() : '')}`;
+                                const st = await fetch(`${API_BASE}/flight-status?${qs}`).then(r => r.json());
+                                if (!_isCurrent()) return;
+                                const onIso = st?.times?.[callsign]?.airlineOnTime;
+                                const onMs = onIso ? Date.parse(onIso) : NaN;
+                                if (onMs <= Date.now() && (!scheduledDepUTC || onMs > scheduledDepUTC.getTime())) {
+                                    const early = new Date() < scheduledArrUTC;
+                                    if (early) _saveLandedEarly(callsign, scheduledArrUTC.getTime());
+                                    finishTracking(early, true);
+                                    return;
+                                }
+                            } catch (_) {}
+                        }
                         if (scheduledArrUTC) {
                             const pastArr = new Date() > scheduledArrUTC;
                             if (pastArr && (missCount >= 3 || new Date() > new Date(scheduledArrUTC.getTime() + 30 * 60000))) {

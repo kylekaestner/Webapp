@@ -493,7 +493,9 @@
                     }
                 } else {
                     // Same logic as the day map's pins (_pilotHereNow, day-map.js), so the two always agree.
-                    const here = _pilotHereNow(currentPilot, now);
+                    // A leg the app has confirmed landed counts before its scheduled arrival, as on the day map
+                    const here = _pilotHereNow(currentPilot, now, undefined, null,
+                        (f, d, a, cs) => _confirmedParked.has(parkedKey(cs, f.departureAirport)));
                     if (here && !here.airborne) {
                         locationCode = here.code;
                         isAtHome = here.label === 'Home';
