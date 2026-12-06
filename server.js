@@ -5307,6 +5307,8 @@ app.get('/api/flight-status', (req, res) => {
     const njLegOf = {};
     for (const cs of list) { const l = njLeg(cs); if (l) njLegOf[cs] = l; }
     const times = {};
+    const tfmsDeparted = new Set();
+    const airborneSinceDep = (ms, depMs) => depMs == null || ms >= depMs - 90 * 60000;
     for (const cs of list) {
         const nl = njLegOf[cs];
         if (nl) {
@@ -5332,6 +5334,10 @@ app.get('/api/flight-status', (req, res) => {
         if (t && (t.etd || t.eta || t.airlineOnTime || t.airlineInTime)) {
             times[cs] = { etd: t.etd || null, eta: t.eta || null, airlineOnTime: t.airlineOnTime || null, airlineInTime: t.airlineInTime || null };
         }
+        // TFMS has the real departure for this leg: it left, even with no position yet (feeds catching up
+        // after a restart, ADS-B rate-limited). Logan's SKW6315 LAX->TUS read "Delayed · ETD" in the air.
+        const etdMs = t?.etd ? Date.parse(t.etd) : NaN;
+        if (t?.etdType === 'ACTUAL' && etdMs <= now && airborneSinceDep(etdMs, expectedDep[cs])) tfmsDeparted.add(cs);
     }
     // Split, not a single shared check -- "ever confirmed airborne" is an inherently HISTORICAL
     // fact (the origin it happened at is frozen in _everAirborneOrigin precisely so a later reuse
@@ -5359,6 +5365,7 @@ app.get('/api/flight-status', (req, res) => {
         if (flewThenMovedOn(cs)) return true;
         return !parkedHere(cs) && (
             (_everAirborneCallsigns.has(cs) && originOk(cs, _everAirborneOrigin[cs]) && airborneForLeg(cs, expectedDep[cs])) ||
+            tfmsDeparted.has(cs) ||
             (notStale(cs) && originCheckOk(cs) && /DEPARTED|EN_ROUTE|ON_FINAL/.test(tfdm.getFlightInfo(cs)?.flightState || ''))
         );
     });

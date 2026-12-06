@@ -927,9 +927,10 @@ function getFlightTimes(callsign) {
     const f = _flightTimes[cs];
     if (!f || !f.timesUpdated) return null;
     if (Date.now() - f.timesUpdated > TIMES_TTL_MS) return null;
-    const { igtd, etd, eta, airlineOutTime, airlineOffTime, airlineOnTime, airlineInTime,
+    const { igtd, etd, eta, etdType, airlineOutTime, airlineOffTime, airlineOnTime, airlineInTime,
         gateDeparture, gateArrival, runwayDeparture, runwayArrival, originalDeparture, originalArrival } = f;
-    return { igtd, etd, eta, airlineOutTime, airlineOffTime, airlineOnTime, airlineInTime,
+    // etdType "ACTUAL" = TFMS has the real departure, so the flight left (server.js /api/flight-status)
+    return { igtd, etd, eta, etdType, airlineOutTime, airlineOffTime, airlineOnTime, airlineInTime,
         gateDeparture, gateArrival, runwayDeparture, runwayArrival, originalDeparture, originalArrival };
 }
 

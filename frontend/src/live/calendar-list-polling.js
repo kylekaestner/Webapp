@@ -93,6 +93,7 @@
                         let notFoundDelayEtd = null;
                         let notFoundChecked = false;
                         let _statusSeen = null; // for _reportStuckDue
+                        let _airborneNoPos = false; // server says it left, no position yet
                         if (!d.found && depMs) {
                             try {
                                 // Same origin cross-check as /api/live-position above -- see
@@ -153,8 +154,22 @@
                                     render();
                                     return;
                                 }
+                                // Airborne by the server's evidence (an airborne sighting, or TFMS's actual
+                                // departure) but no position yet: it's in the air, not delayed or due.
+                                if (everAirborne && (!effArrMs || Date.now() < effArrMs)) {
+                                    _airborneNoPos = true;
+                                    if (!_confirmedLive.has(delayedKey)) {
+                                        _confirmedLive.add(delayedKey);
+                                        _confirmedDelayed.delete(delayedKey);
+                                        _confirmedDue.delete(delayedKey);
+                                        clearInterval(_calListPollers[cs]);
+                                        delete _calListPollers[cs];
+                                        render();
+                                        return;
+                                    }
+                                }
                                 const etdIso = statusData?.times?.[cs]?.etd;
-                                if (etdIso && (new Date(etdIso).getTime() - depMs) / 60000 >= 10) notFoundDelayEtd = etdIso;
+                                if (!everAirborne && etdIso && (new Date(etdIso).getTime() - depMs) / 60000 >= 10) notFoundDelayEtd = etdIso;
                             } catch (_) {}
                         }
                         // Two non-active outcomes once genuinely checked and still not found --
@@ -174,7 +189,7 @@
                                 return;
                             }
                             _confirmedDelayed.set(delayedKey, notFoundDelayEtd); // keep the ETD itself current even without a full re-render
-                        } else if (notFoundChecked && !_confirmedDue.has(delayedKey)) {
+                        } else if (notFoundChecked && !_airborneNoPos && !_confirmedDue.has(delayedKey)) {
                             _confirmedDelayed.delete(delayedKey);
                             _confirmedDue.add(delayedKey);
                             _reportStuckDue(cs, depApt, arrApt, depMs, arrMs, 'grid', { live: d, status: _statusSeen });
