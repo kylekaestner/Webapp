@@ -454,3 +454,9 @@ What changed:
 The same review found that `/api/join` (no login) let anyone save a name that's really HTML. The admin pages showed names unescaped, so a fake signup could run script in the admin's browser and read the admin login. Any pilot could also send crossing alerts with arbitrary text to other pilots. Names and airports are now cleaned when they're saved, and the admin pages, notifications and toasts escape what they show.
 
 Kyle's rules from this review: never regenerate existing login links, keep the repo public, and keep passwords out of the code.
+
+## Admin edits NetJets schedules; tomorrow's legs missing after a tour re-save (2026-12-06)
+
+Kyle copied Mack's December CC schedule to Brian (pilot_cc_schedule_day rows, by hand) and asked that admin be able to edit NetJets schedules. The server routes already allowed admin, but the rotation picker only lived in the signed-in pilot's My Info screen. The admin panel now opens a NetJets-only version of it for any pilot.
+
+The same evening Brian's tour (EJA23) was saved, reset or re-saved, and saved again. Tomorrow's CHS→PHL and PHL→MDT ended up both complete and cancelled from the close-out, which the poller never revisits; re-saving a tail now brings them back. BDL→CHS and MDT→ERI were never added at all: the in-advance chain picked its start by scheduled time, and TFDM's stale 17:00Z for RSW→BDL (really 20:06Z) put APF→RSW last, so the chain started at RSW and stopped. Both chain functions now rank by real departure time (`_njDepartedMs()`).

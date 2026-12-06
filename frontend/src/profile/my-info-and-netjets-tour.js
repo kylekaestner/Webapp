@@ -15,12 +15,23 @@
             el.textContent = `${p.base || '—'} base · ${p.home_airport || '—'} home${airlineLabel ? ' · ' + airlineLabel : ''}`;
         }
 
-        async function openEditMyInfoModal() {
-            if (!myPilot) return;
+        // The pilot this screen edits: yourself, or for admin the pilot opened from the admin panel.
+        let _myInfoAs = null;
+        const _mi = () => _myInfoAs || myPilot;
+
+        async function openEditMyInfoModal(pilotKey) {
+            // Admin passes the pilot to edit (admin panel, Edit User -> Edit Schedule); a pilot always edits themselves.
+            _myInfoAs = !myPilot && !myViewer && pilotKey ? pilotKey : null;
+            if (!_mi()) return;
+            // Admin sees only the NetJets schedule part: the general Save would also send this pilot's base,
+            // airline and (as admin) a blank role.
+            document.getElementById('my-info-general').classList.toggle('hidden', !!_myInfoAs);
+            document.getElementById('my-info-save-btn').classList.toggle('hidden', !!_myInfoAs);
+            document.getElementById('my-info-title').textContent = _myInfoAs ? `${PILOT_NAMES[_myInfoAs] || _myInfoAs} · Schedule` : 'My Info';
             document.getElementById('my-info-error').classList.add('hidden');
-            let pilot = pilotsCache[myPilot];
+            let pilot = pilotsCache[_mi()];
             if (!pilot) {
-                try { pilot = await fetch(`${API_BASE}/pilots/${myPilot}?token=${encodeURIComponent(myToken)}`).then(r => r.json()); }
+                try { pilot = await fetch(`${API_BASE}/pilots/${_mi()}?token=${encodeURIComponent(myToken)}`).then(r => r.json()); }
                 catch { pilot = {}; }
             }
             document.getElementById('my-info-base').value = pilot?.base || '';
@@ -34,13 +45,13 @@
             document.getElementById('my-info-ics-url').value = '';
             const aopt = AIRLINE_OPTIONS.find(o => o.icao === asel);
             if (aopt?.needsIcs) {
-                fetch(`${API_BASE}/pilots/${myPilot}/ics-url${myToken ? `?token=${myToken}` : ''}`)
+                fetch(`${API_BASE}/pilots/${_mi()}/ics-url${myToken ? `?token=${myToken}` : ''}`)
                     .then(r => r.ok ? r.json() : null)
                     .then(d => { if (d?.url) document.getElementById('my-info-ics-url').value = d.url; })
                     .catch(() => {});
             }
             if (asel === 'EJA') {
-                pilotsCache[myPilot] = pilot; // _tourStartDateFor/_tourTailFor read through this cache
+                pilotsCache[_mi()] = pilot; // _tourStartDateFor/_tourTailFor read through this cache
                 const rh = pilot?.rotation_history || [];
                 document.getElementById('my-info-rotation-family').value = '';
                 let lineValueToSet = '';
@@ -83,16 +94,16 @@
         }
 
         function _refreshMyInfoNetjetsStatus() {
-            if (!myPilot) return; // admin saving another pilot's tour has no My Info to refresh
+            if (!_mi()) return; // admin saving a tour with this screen closed: nothing to refresh
             const todayStr = _todayLocalDateStr();
-            const tourStart = _tourStartDateFor(myPilot, todayStr);
+            const tourStart = _tourStartDateFor(_mi(), todayStr);
             const rotStatus = document.getElementById('my-info-rotation-status');
             const tailStatus = document.getElementById('my-info-tour-tail-status');
             const tailInput = document.getElementById('my-info-tour-tail');
             const airportInput = document.getElementById('my-info-tour-start-airport');
             if (!rotStatus || !tailStatus || !tailInput || !airportInput) return;
             if (tourStart === null) {
-                rotStatus.textContent = _resolveRotationAt(pilotsCache[myPilot]?.rotation_history, todayStr)
+                rotStatus.textContent = _resolveRotationAt(pilotsCache[_mi()]?.rotation_history, todayStr)
                     ? 'Currently off-duty.' : 'No rotation saved yet.';
                 tailStatus.textContent = 'Not currently on a tour.';
                 tailInput.value = ''; airportInput.value = '';
@@ -101,8 +112,8 @@
                 rotStatus.textContent = `Currently on duty — this tour started ${tourStart}.`;
                 tailStatus.textContent = '';
                 tailInput.disabled = false; airportInput.disabled = false;
-                tailInput.value = _tourTailFor(myPilot, tourStart) || '';
-                airportInput.value = _tourStartAirportFor(myPilot, tourStart) || '';
+                tailInput.value = _tourTailFor(_mi(), tourStart) || '';
+                airportInput.value = _tourStartAirportFor(_mi(), tourStart) || '';
             }
         }
 
@@ -137,7 +148,7 @@
         // type="month" input had no value until picked (iOS shows a month it never sets).
         function _refreshCcClearMonthOptions() {
             const sel = document.getElementById('my-info-cc-clear-month');
-            const months = [...new Set((pilotsCache[myPilot]?.cc_schedule_days || []).map(d => d.date.slice(0, 7)))].sort().reverse();
+            const months = [...new Set((pilotsCache[_mi()]?.cc_schedule_days || []).map(d => d.date.slice(0, 7)))].sort().reverse();
             sel.innerHTML = months.length
                 ? months.map(m => `<option value="${m}">${new Date(m + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</option>`).join('')
                 : '<option value="">No uploaded months</option>';
@@ -151,16 +162,16 @@
             if (!ok) return;
             statusEl.textContent = 'Clearing…';
             try {
-                const r = await fetch(`${API_BASE}/pilots/${myPilot}/rotation`, {
+                const r = await fetch(`${API_BASE}/pilots/${_mi()}/rotation`, {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token: myToken })
                 });
                 if (!r.ok) { statusEl.textContent = 'Clear failed — try again.'; return; }
-                if (pilotsCache[myPilot]) {
-                    pilotsCache[myPilot].rotation_history = [];
-                    pilotsCache[myPilot].rotation_seams = [];
-                    pilotsCache[myPilot].cc_variant = null;
+                if (pilotsCache[_mi()]) {
+                    pilotsCache[_mi()].rotation_history = [];
+                    pilotsCache[_mi()].rotation_seams = [];
+                    pilotsCache[_mi()].cc_variant = null;
                 }
                 document.getElementById('my-info-rotation-family').value = '';
                 document.getElementById('my-info-rotation-line').innerHTML = '<option value="">— Line —</option>'
@@ -181,19 +192,19 @@
             if (!ok) return;
             statusEl.textContent = 'Clearing…';
             try {
-                const r = await fetch(`${API_BASE}/pilots/${myPilot}/cc-schedule`, {
+                const r = await fetch(`${API_BASE}/pilots/${_mi()}/cc-schedule`, {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token: myToken, month: monthVal })
                 });
                 const j = await r.json().catch(() => ({}));
                 if (!r.ok) { statusEl.textContent = j.error || 'Clear failed — try again.'; return; }
-                if (pilotsCache[myPilot]?.cc_schedule_days) {
-                    pilotsCache[myPilot].cc_schedule_days = pilotsCache[myPilot].cc_schedule_days.filter(d => !d.date.startsWith(monthVal));
+                if (pilotsCache[_mi()]?.cc_schedule_days) {
+                    pilotsCache[_mi()].cc_schedule_days = pilotsCache[_mi()].cc_schedule_days.filter(d => !d.date.startsWith(monthVal));
                 }
                 statusEl.textContent = `Cleared ${j.deleted || 0} day(s) for ${monthVal}.`;
                 _refreshCcClearMonthOptions();
-                if (currentPilot === myPilot) {
+                if (currentPilot === _mi()) {
                     render();
                     if (document.getElementById('view-overlap')?.classList.contains('view-active')) computeOffDays();
                 }
@@ -213,24 +224,24 @@
             if (family === 'CC') {
                 statusEl.textContent = 'Saving…';
                 try {
-                    const r = await fetch(`${API_BASE}/pilots/${myPilot}/rotation`, {
+                    const r = await fetch(`${API_BASE}/pilots/${_mi()}/rotation`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ token: myToken, ccVariant: lineSel, effectiveFrom: _todayLocalDateStr() })
                     });
                     if (!r.ok) { statusEl.textContent = 'Save failed — try again.'; return; }
-                    if (!pilotsCache[myPilot]) pilotsCache[myPilot] = {};
-                    pilotsCache[myPilot].cc_variant = lineSel;
+                    if (!pilotsCache[_mi()]) pilotsCache[_mi()] = {};
+                    pilotsCache[_mi()].cc_variant = lineSel;
                     // Server ended any 7&7/8&6 formula from today (days_on=0 row) -- mirror it so
                     // days with no uploaded CC data stop showing the old rotation.
-                    const rh = pilotsCache[myPilot].rotation_history || [];
+                    const rh = pilotsCache[_mi()].rotation_history || [];
                     if (rh.length) {
                         const today = _todayLocalDateStr();
-                        pilotsCache[myPilot].rotation_history = [...rh.filter(r => r.effective_from !== today), { anchor_date: today, days_on: 0, days_off: 0, effective_from: today }];
+                        pilotsCache[_mi()].rotation_history = [...rh.filter(r => r.effective_from !== today), { anchor_date: today, days_on: 0, days_off: 0, effective_from: today }];
                     }
                     _refreshMyInfoNetjetsStatus();
                     statusEl.textContent = 'Saved.';
-                    if (currentPilot === myPilot) {
+                    if (currentPilot === _mi()) {
                         render();
                         if (document.getElementById('view-overlap')?.classList.contains('view-active')) computeOffDays();
                     }
@@ -249,10 +260,10 @@
             // recorded change. A pilot who already has a rotation and is switching to a new line
             // is a real dated change, not a backfill -- that one is forward-only from today, so it
             // doesn't retroactively overwrite the old line's own history.
-            const existingRotation = _resolveRotationAt(pilotsCache[myPilot]?.rotation_history, _todayLocalDateStr());
+            const existingRotation = _resolveRotationAt(pilotsCache[_mi()]?.rotation_history, _todayLocalDateStr());
             // Any history at all (even an ended one, after a CC stint) means this is a dated
             // change -- a 2000-01-01 backfill would overwrite the original first row.
-            const effectiveFrom = (pilotsCache[myPilot]?.rotation_history || []).length ? _todayLocalDateStr() : '2000-01-01';
+            const effectiveFrom = (pilotsCache[_mi()]?.rotation_history || []).length ? _todayLocalDateStr() : '2000-01-01';
             // A real switch (there's a current rotation to switch FROM) gets a seam row -- the
             // 28-day transition isn't a clean cutover, see _computeSeamWindow()'s own comment.
             // First-time setup has nothing to seam from, so these stay null.
@@ -260,21 +271,21 @@
             const previousLine = existingRotation ? _anchorDateToLine(existingRotation.anchor_date) : null;
             statusEl.textContent = 'Saving…';
             try {
-                const r = await fetch(`${API_BASE}/pilots/${myPilot}/rotation`, {
+                const r = await fetch(`${API_BASE}/pilots/${_mi()}/rotation`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token: myToken, anchorDate: anchor, daysOn, daysOff, effectiveFrom, family, lineNum, previousFamily, previousLine })
                 });
                 if (!r.ok) { statusEl.textContent = 'Save failed — try again.'; return; }
-                if (!pilotsCache[myPilot]) pilotsCache[myPilot] = {};
-                pilotsCache[myPilot].cc_variant = null;
-                pilotsCache[myPilot].rotation_history = [...(pilotsCache[myPilot].rotation_history || []).filter(r => r.effective_from !== effectiveFrom), { anchor_date: anchor, days_on: Number(daysOn), days_off: Number(daysOff), effective_from: effectiveFrom }];
+                if (!pilotsCache[_mi()]) pilotsCache[_mi()] = {};
+                pilotsCache[_mi()].cc_variant = null;
+                pilotsCache[_mi()].rotation_history = [...(pilotsCache[_mi()].rotation_history || []).filter(r => r.effective_from !== effectiveFrom), { anchor_date: anchor, days_on: Number(daysOn), days_off: Number(daysOff), effective_from: effectiveFrom }];
                 _refreshMyInfoNetjetsStatus();
                 statusEl.textContent = 'Saved.';
                 // The cache update above is enough for the My Info modal's own status text, but
                 // nothing else re-renders on its own -- the grid/list and Off Days views were
                 // already built from the OLD rotation and don't know anything changed.
-                if (currentPilot === myPilot) {
+                if (currentPilot === _mi()) {
                     render();
                     if (document.getElementById('view-overlap')?.classList.contains('view-active')) computeOffDays();
                 }
@@ -285,23 +296,23 @@
             const tailStatus = document.getElementById('my-info-tour-tail-status');
             const tail = document.getElementById('my-info-tour-tail').value.trim();
             const startAirport = document.getElementById('my-info-tour-start-airport').value.trim();
-            const tourStart = _tourStartDateFor(myPilot, _todayLocalDateStr());
+            const tourStart = _tourStartDateFor(_mi(), _todayLocalDateStr());
             if (!tourStart) { tailStatus.textContent = 'Not currently on a tour.'; return; }
             if (!tail) { tailStatus.textContent = 'Enter the number off your tail first.'; return; }
             tailStatus.textContent = 'Saving…';
             try {
-                const r = await fetch(`${API_BASE}/pilots/${myPilot}/tour-tail`, {
+                const r = await fetch(`${API_BASE}/pilots/${_mi()}/tour-tail`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token: myToken, tourStartDate: tourStart, tail, startAirport })
                 });
                 if (!r.ok) { tailStatus.textContent = 'Save failed — try again.'; return; }
-                if (!pilotsCache[myPilot]) pilotsCache[myPilot] = {};
-                const existing = (pilotsCache[myPilot].tour_tails || []).filter(t => t.tour_start_date !== tourStart);
-                const prior = (pilotsCache[myPilot].tour_tails || []).find(t => t.tour_start_date === tourStart);
-                pilotsCache[myPilot].tour_tails = [...existing, { tour_start_date: tourStart, tail, start_airport: startAirport || prior?.start_airport || null }];
+                if (!pilotsCache[_mi()]) pilotsCache[_mi()] = {};
+                const existing = (pilotsCache[_mi()].tour_tails || []).filter(t => t.tour_start_date !== tourStart);
+                const prior = (pilotsCache[_mi()].tour_tails || []).find(t => t.tour_start_date === tourStart);
+                pilotsCache[_mi()].tour_tails = [...existing, { tour_start_date: tourStart, tail, start_airport: startAirport || prior?.start_airport || null }];
                 tailStatus.textContent = 'Saved.';
-                if (currentPilot === myPilot) render();
+                if (currentPilot === _mi()) render();
             } catch { tailStatus.textContent = 'Save failed — try again.'; }
         }
 
@@ -537,6 +548,14 @@
         }
 
         function closeEditMyInfoModal() {
+            if (_myInfoAs) {
+                const was = _myInfoAs;
+                _myInfoAs = null;
+                document.getElementById('my-info-general').classList.remove('hidden');
+                document.getElementById('my-info-save-btn').classList.remove('hidden');
+                document.getElementById('my-info-title').textContent = 'My Info';
+                if (!document.getElementById('edit-user-modal').classList.contains('hidden')) _loadEditUserNetjetsStatus(was);
+            }
             document.getElementById('edit-my-info-modal').classList.add('hidden');
         }
 

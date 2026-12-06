@@ -1973,6 +1973,18 @@ function _pilotArrival(rows, leg) {
     return row ? row.arrival_airport : null;
 }
 
+// When a leg really left: the TFMS departure message's time when there is one, else its scheduled time.
+// TFDM can keep a stale first-plan time: EJA23 RSW->BDL sat at 17:00Z in TFDM but departed 20:06Z, so by
+// scheduled time APF->RSW (17:18Z) looked like the last leg that moved, the chain started at RSW, and
+// nothing after RSW->BDL (BDL->CHS->PHL->MDT->ERI) was added in advance. Only within 6h of the scheduled
+// time, since a city pair's TFMS entry can hold an older flight.
+function _njDepartedMs(l, tfmsLegTimes) {
+    if (!l || l.scheduledDepMs == null) return l?.scheduledDepMs ?? null;
+    const p = _tfmsPlanFor(tfmsLegTimes, l.origin, l.dest, l.scheduledDepMs);
+    const dep = l.departedAt ?? p?.departedAt;
+    return Number.isFinite(dep) && Math.abs(dep - l.scheduledDepMs) <= 6 * 3600000 ? Math.max(dep, l.scheduledDepMs) : l.scheduledDepMs;
+}
+
 function _tfmsOnlyFlownLegs(tfdmLegs, tfmsLegTimes, minDepMs, rows = [], startFrom = null) {
     const norm = norm3Airport;
     const out = [];
@@ -2007,15 +2019,16 @@ function _tfmsOnlyFlownLegs(tfdmLegs, tfmsLegTimes, minDepMs, rows = [], startFr
     const MOVING_RE = /RAMP_TAXI_OUT|AMA_TAXI_OUT|IN_DEPARTURE_QUEUE|DEPARTED|EN_ROUTE|ON_FINAL|ON_RUNWAY|ARRIVAL|TAXI_IN|LUAW/;
     const byTime = (a, b) => a.scheduledDepMs - b.scheduledDepMs;
     const pool = tfdmLegs.filter(l => !tfmsCancelled(l) && l.scheduledDepMs != null && l.dest);
+    const byDeparted = (a, b) => _njDepartedMs(a, tfmsLegTimes) - _njDepartedMs(b, tfmsLegTimes);
     let anchor = [...pool.filter(l => MOVING_RE.test(l.flightState || '')), ..._collapseSameDepartureLegs(out, tfmsLegTimes)]
-        .filter(l => l.scheduledDepMs != null && l.dest).sort(byTime).pop()
+        .filter(l => l.scheduledDepMs != null && l.dest).sort(byDeparted).pop()
         // Nothing has moved this tour: start where the tail is (its last real flight before the tour),
         // not the first filed leg. On Mack's day 1 that was a stale RIC->SDF, and the chain never
         // reached HOU->FTW->COS from Houston, where EJA17 actually sat.
         || startFrom
         || pool.slice().sort(byTime)[0]; // nothing known at all: start from the first filed leg
     for (let step = 0; anchor && anchor.dest && step < 12; step++) {
-        const here = norm(_pilotArrival(rows, anchor) || anchor.dest), after = anchor.scheduledDepMs;
+        const here = norm(_pilotArrival(rows, anchor) || anchor.dest), after = _njDepartedMs(anchor, tfmsLegTimes);
         const fromTfms = tfmsLegTimes
             .filter(t => !t.cancelled && !_tfmsLegFlown(t) && t.scheduledDepMs != null && t.scheduledDepMs > after
                 && t.scheduledDepMs >= minDepMs && norm(t.origin) === here && t.dest && !NETJETS_PLACEHOLDER_APT_RE.test(t.dest))
@@ -2051,10 +2064,10 @@ function _netjetsUpcomingChain(legs, tfmsLegTimes, movedRe, rows = [], now = Dat
     const byTime = (a, b) => a.scheduledDepMs - b.scheduledDepMs;
     const usable = legs.filter(l => l.scheduledDepMs != null && l.dest);
     // Nothing moved this tour: the tail's last real flight before it (same start as _tfmsOnlyFlownLegs).
-    const last = usable.filter(moved).sort(byTime).pop() || startFrom;
+    const last = usable.filter(moved).sort((a, b) => _njDepartedMs(a, tfmsLegTimes) - _njDepartedMs(b, tfmsLegTimes)).pop() || startFrom; // by real departure, see _njDepartedMs
     const chain = { legs: new Set(), stops: [] };
     if (!last) return chain;
-    let here = norm(_pilotArrival(rows, last) || last.dest), after = last.scheduledDepMs;
+    let here = norm(_pilotArrival(rows, last) || last.dest), after = _njDepartedMs(last, tfmsLegTimes);
     chain.stops.push({ airport: here, fromMs: after });
     for (let step = 0; step < 12; step++) {
         const next = usable.filter(l => norm(l.origin) === here && l.scheduledDepMs > after && l.scheduledDepMs > now - 3 * 3600000
@@ -3500,7 +3513,18 @@ app.put('/api/pilots/:pilotKey/tour-tail', (req, res) => {
                             ON CONFLICT(pilot_id, tour_start_date) DO UPDATE SET tail=excluded.tail, ${startAirportSql}`,
                         [pilotRow.id, tourStartDate, cleanTail, cleanStartAirport, isSwap || flewAnother ? new Date().toISOString() : null], function(err2) {
                             if (err2) return res.status(500).json({ error: err2.message });
-                            res.json({ success: true, swapped: isSwap });
+                            // Back on a tail closed out earlier this tour (Reset, or a swap away and back): its legs
+                            // that haven't departed come back. Only a close-out leaves a row both complete and
+                            // cancelled (_closeOutTourLegs), and without this the poller never touches them again
+                            // (Brian's EJA23 CHS->PHL and PHL->MDT after a Reset and re-save, 12/6).
+                            const cs = ejaFlightNumber(cleanTail);
+                            if (!cs) return res.json({ success: true, swapped: isSwap });
+                            db.run(`UPDATE segments SET auto_leg_complete=0, auto_leg_cancelled=0 WHERE pilot_id=? AND auto_leg_key LIKE ?
+                                    AND auto_leg_complete=1 AND auto_leg_cancelled=1 AND auto_leg_edited=0 AND departure_time > ?`,
+                                [pilotRow.id, `${cs}|${tourStartDate}|%`, new Date().toISOString()], function (err3) {
+                                    if (!err3 && this.changes) console.log(`[NetJets] ${pilotKey}: ${this.changes} closed-out leg(s) on ${cs} back on the schedule`);
+                                    res.json({ success: true, swapped: isSwap });
+                                });
                         });
                 }));
             });
