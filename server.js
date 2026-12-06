@@ -6072,7 +6072,12 @@ async function _netjetsLegCreationPass(db, onDutyList) {
             const estimatedArrTime = estimatedMin ? new Date(new Date(depTime).getTime() + estimatedMin * 60000).toISOString() : null;
 
             const legCs = leg.cs || cs;
-            const landed = /ARRIVAL|TAXI_IN|LUAW/.test(flightState) || isParkedForOrigin(legCs, origin);
+            // TFMS's own arrival counts too: TFDM can sit at EN_ROUTE for hours after landing (Mack's EJA22
+            // BOS->HPN landed 23:28Z on 12/5 and stayed "due" until this). Only an arrival after this leg's
+            // departure, since a city pair's TFMS entry can hold an older flight.
+            const tfmsArrMs = legTimes.arrivedAt ?? (legTimes.timeOfArrival ? Date.parse(legTimes.timeOfArrival) : null);
+            const tfmsArrived = _tfmsLegArrived(legTimes) && tfmsArrMs != null && tfmsArrMs >= (leg.scheduledDepMs ?? 0) - 3600000;
+            const landed = /ARRIVAL|TAXI_IN|LUAW/.test(flightState) || isParkedForOrigin(legCs, origin) || tfmsArrived;
             let finalDest = dest;
             if (landed && !finalDest) {
                 // Last resort: neither SWIM feed ever gave a destination for a leg that's
