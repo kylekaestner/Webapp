@@ -323,9 +323,12 @@ function processOneMessage(msgObj) {
         const legsMap = _legs[cs] || (_legs[cs] = new Map());
         const leg = legsMap.get(lk) || { origin, dest };
         leg.lastMsg = Date.now();
-        // The key has no date: a later flight of the same city pair mustn't inherit the old runways.
+        // The key has no date: a later flight of the same city pair mustn't inherit anything from the old
+        // one. TFDM messages are partial, so a new plan's first messages often carry no state, and the old
+        // flight's ARRIVAL/EN_ROUTE made a just-filed leg look flown or landed (runways only, until 12/6).
         if (offBlockIso && leg.scheduledDepMs != null && Math.abs(scheduledDepMs - leg.scheduledDepMs) > 6 * 3600000) {
             leg.depRunway = null; leg.arrRunway = null;
+            delete leg.flightState; delete leg.departureDelayMin; delete leg.estArrivalTime; delete leg.estDepartureTime; delete leg.isDiversion;
         }
         if (offBlockIso) { leg.offBlockTime = offBlockIso; leg.scheduledDepMs = scheduledDepMs; }
         if (depRunway) leg.depRunway = depRunway;

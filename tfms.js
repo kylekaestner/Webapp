@@ -479,12 +479,12 @@ function processOneFltdMessage(msgObj) {
         if (legOrigin && legDest) {
             // THIS message's own route (or its depArpt/arrArpt attributes) resolves both ends --
             // never guessed.
-            processLegTimes(msgObj, cs, legOrigin, legDest, candidateMs, msgType);
+            const applied = processLegTimes(msgObj, cs, legOrigin, legDest, candidateMs, msgType);
             // Notes.md: "Flightaware/FPs will have some legs that'll drop when NJs decides they
             // aren't doing that flight -- need support for that." flightPlanCancellation carries
             // depArpt/arrArpt the same as every other message type (confirmed real, 3/3 sampled),
             // so the fallback above already resolved which leg this cancels.
-            if (msgType === 'flightPlanCancellation') {
+            if (msgType === 'flightPlanCancellation' && applied !== false) { // false: cancels an older plan than the current one
                 const leg = _legTimes[cs]?.get(`${legOrigin}>${legDest}`);
                 // Ignored once the leg already really flew -- NetJets sends cleanup cancellations
                 // after landing (N713QS PHOG->BFI arrived 00:54Z, cancelled 01:38Z).
@@ -622,16 +622,25 @@ function processLegTimes(msgObj, cs, origin, dest, candidateMs, msgType) {
     let leg = legsMap.get(key) || { origin, dest };
     // The key has no date, so the same city pair flown again later lands on this entry. Its departed/
     // arrived evidence is the old flight's, and would mark the new one finished before it leaves. Only
-    // once the old one is really over: tomorrow's plan mustn't wipe the same pair in the air today.
-    const oldFlightOver = leg.arrivedAt || Date.now() - (leg.lastMsg || 0) > 6 * 3600000;
+    // once the old one is really over: tomorrow's plan mustn't wipe the same pair in the air today. A
+    // departure over 14h old is over too, arrival heard or not (EJA624 MAF->DAL kept a departure from the
+    // day before its new plan, so the new plan looked flown).
+    const oldMoved = !!(leg.departedAt || leg.tracked || leg.arrivedAt);
+    const oldFlightOver = leg.arrivedAt || Date.now() - (leg.lastMsg || 0) > 6 * 3600000
+        || (leg.departedAt && Date.now() - leg.departedAt > 14 * 3600000);
     if (candidateMs != null && leg.scheduledDepMs != null && Math.abs(candidateMs - leg.scheduledDepMs) > 6 * 3600000 && oldFlightOver) {
         leg = { origin, dest };
     }
-    // Watching only: a new flight plan ID on a cancelled leg may be a real refile. Logged to learn what
-    // real refiles look like before anything acts on it.
-    if (leg.cancelled && !leg.refileSeen && times.gufi && leg.gufi && times.gufi !== leg.gufi) {
-        leg.refileSeen = true;
-        console.log(`[TFMS] new GUFI after cancellation: ${cs} ${key} ${leg.gufi} -> ${times.gufi} (${msgType})`);
+    // GUFI = the FAA's ID for one flight plan. A different one is a different flight: start the entry fresh
+    // so the old flight's departure/arrival/track/cancellation can't stick to the new plan (EJA598 CAE->CEU
+    // had one flight's departure and another's arrival). Not while the old flight is still flying. A late
+    // cancellation of the old plan is ignored, so it can't cancel the new one.
+    if (times.gufi && leg.gufi && times.gufi !== leg.gufi) {
+        if (msgType === 'flightPlanCancellation') return false;
+        if (!oldMoved || oldFlightOver) {
+            console.log(`[TFMS] new flight plan: ${cs} ${key} ${leg.gufi} -> ${times.gufi}${leg.cancelled ? ' (after a cancellation)' : ''}`);
+            leg = { origin, dest };
+        }
     }
     Object.assign(leg, times);
     if (candidateMs != null) leg.scheduledDepMs = candidateMs;

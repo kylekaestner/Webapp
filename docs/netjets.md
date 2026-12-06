@@ -47,6 +47,16 @@ NetJets publishes no exportable schedule feed at all — a manual-entry pilot ty
 - **Swap time** (`tail_since`): set when the tail changes mid-tour, including reset-then-new-tail. Legs on the new tail before the handover are never created. Rows the tail already had from an earlier stint that tour are left alone.
 - The tour modal requires a start airport for every new tail and clears the old one when the tail changes. A queued swap keeps its own (`next_start_airport`).
 
+**TFMS per-leg entries and the GUFI** (`tfms.js processLegTimes()`, keyed callsign + origin>dest, no date): the GUFI is the FAA's ID for one flight plan.
+- A message with a different GUFI than the entry starts it fresh, so an old flight's departure, arrival, track or cancellation can't stick to a new plan.
+- The exception is while the old flight is still flying: departed, not arrived, and under 14h ago. Tomorrow's plan can arrive mid-flight.
+- A cancellation carrying an older GUFI than the current plan is ignored.
+- The time-based reset (a new scheduled departure more than 6h away, old flight over) also counts a departure older than 14h as over.
+- Found on 12/6 by scanning the store: EJA624 MAF→DAL had a departure from the day before its new plan, and EJA598 CAE→CEU had one flight's departure and another's arrival. That's 2 of about 12,500 entries.
+- A refile under a new GUFI starts a fresh, uncancelled entry. The server still brings a cancelled leg back only when it moves, so the schedule doesn't change on a refile.
+
+**TFDM per-leg entries** (`tfdm.js`, keyed callsign + origin>dest, no date, 5-day research retention): when a message's off-block time is more than 6h from the entry's, it's a new flight on that pair. Runways, flight state, delay, estimated times and the diversion flag are all reset. Until 12/6 only the runways were reset, and TFDM messages are partial, so a just-filed leg could inherit the last flight's ARRIVAL/EN_ROUTE and look flown or landed.
+
 **Landed**: a leg is complete when TFDM reports ARRIVAL, TAXI_IN or LUAW, when the leg is parked for that origin, or when TFMS reports the arrival (`arrivedAt`, or a non-estimated `timeOfArrival`) after the leg's scheduled departure, allowing an hour for an early push. TFDM can stay EN_ROUTE for hours after landing: Mack's BOS→HPN on 12/5 kept the leg "due" until TFMS was trusted.
 
 **Cancellations** (`segments.auto_leg_cancelled`): set on a TFMS `flightPlanCancellation` or by the chain filter. The row stays in the DB for research, but it's excluded from every pilot-facing view (grid, list, day detail, both maps, the next flight banner, layover labels, Wrapped, `inferAwayLayovers`, Crossings/Off Days).
