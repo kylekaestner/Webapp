@@ -166,7 +166,7 @@
                         airportSeen.add(upper);
                         worldDots(coords, { radius: 4, color: '#0f172a', fillColor: '#e2e8f0', fillOpacity: 0.9, weight: 1.5 })
                             .forEach(d => { d.addTo(map); mapLayers.airports.push(d); });
-                        worldLabels(coords, `<div style="color:#e2e8f0;font-size:10px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,0.9);transform:translate(-50%,-180%);white-space:nowrap">${upper}</div>`)
+                        worldLabels(coords, `<div style="color:#e2e8f0;font-size:10px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,0.9);transform:translate(-50%,-180%);white-space:nowrap">${aptLabel(upper, key)}</div>`)
                             .forEach(l => { l.addTo(map); mapLayers.labels.push(l); });
                     });
                 });
@@ -458,7 +458,7 @@
                 points.forEach(p => { if (visible) p.addTo(map); mapLayers.airports.push(p); });
 
                 const labelColor = isBase ? '#4ade80' : isLayover ? '#fbbf24' : '#f8fafc';
-                const labelHtml = `<div style="color:${labelColor};font-size:11px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,0.9);transform:translate(-50%,-180%);white-space:nowrap">${upper}</div>`;
+                const labelHtml = `<div style="color:${labelColor};font-size:11px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,0.9);transform:translate(-50%,-180%);white-space:nowrap">${aptLabel(upper, currentPilot)}</div>`; // NetJets: 3 letters (KJWN -> JWN)
                 const labels = worldLabels(coords, labelHtml);
                 const [label] = labels;
                 labels.forEach(l => { if (visible) l.addTo(map); mapLayers.labels.push(l); });
@@ -587,7 +587,7 @@
                         const hereLabel = L.marker(wCoords, {
                             icon: L.divIcon({
                                 className: '',
-                                html: `<div style="color:#d8b4fe;font-size:10px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,0.9);transform:translate(-50%,8px);white-space:nowrap">${label}</div>`,
+                                html: `<div style="color:#d8b4fe;font-size:10px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,0.9);transform:translate(-50%,8px);white-space:nowrap">${label === 'Home' ? label : aptLabel(label, currentPilot)}</div>`,
                                 iconAnchor: [0, 0]
                             }),
                             interactive: false
