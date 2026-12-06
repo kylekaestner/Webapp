@@ -2093,13 +2093,16 @@ function _netjetsUpcomingChain(legs, tfmsLegTimes, movedRe, rows = [], now = Dat
     return chain;
 }
 
-// Where the chain puts the tail when this leg departs, if that isn't the leg's origin. Null when the
-// chain can't say: before it starts, or once its last leg has left, since nothing is filed past
-// that. So a gap in the chain never hides anything. Row times run a few minutes after a plan's
-// scheduled time, hence the same-departure tolerance.
+// Where the chain puts the tail when this leg departs, if that isn't the leg's origin. Null before the
+// chain starts. Past its last leg the tail is still at the last stop until something new is filed from
+// there, so a later plan from another airport makes no sense and is hidden; once a connecting leg is
+// filed the chain reaches it and it shows again (decided every poll). It used to be "a gap hides nothing":
+// after NetJets cancelled Brian's PHL->MDT (12/6) the chain stopped at PHL and leftover IND->ORD and
+// MDT->ERI showed on his schedule. Row times run a few minutes after a plan's scheduled time, hence the
+// same-departure tolerance.
 function _netjetsTailElsewhere(chain, origin, depMs) {
     const stops = chain.stops;
-    if (stops.length < 2 || depMs < stops[0].fromMs || depMs >= stops[stops.length - 1].fromMs) return null;
+    if (!stops.length || depMs < stops[0].fromMs) return null;
     const at = ms => [...stops].reverse().find(s => s.fromMs <= ms)?.airport;
     const where = at(depMs);
     return where === origin || at(depMs - NETJETS_SAME_DEPARTURE_TOLERANCE_MS) === origin ? null : where;
