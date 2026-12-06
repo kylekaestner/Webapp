@@ -192,7 +192,9 @@ async function openAdminPanel(tab = 'users') {
                         <span class="text-zinc-500">${formatTimeISO(l.dep, l.from)}</span>
                         <span class="text-zinc-600">${l.state}</span></div>`).join('')
                         : (p.tail ? '<div class="text-[10px] text-zinc-600 pl-2">No legs in the next 36 h</div>' : '');
-                    return `<div class="space-y-1">${head}${legs}</div>`;
+                    const fmtWhen = ms => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+                    const saved = p.tail && p.savedAt ? `<div class="text-[10px] text-zinc-600 pl-2">Tour from ${escapeHtml(p.tourStart)}${p.startAirport ? ` at ${escapeHtml(p.startAirport)}` : ''} · tail saved ${fmtWhen(p.savedAt)}${p.editedAt && p.editedAt - p.savedAt > 60000 ? ` · edited ${fmtWhen(p.editedAt)}` : ''}</div>` : '';
+                    return `<div class="space-y-1">${head}${saved}${legs}</div>`;
                 }).join('<div class="border-t border-zinc-800/60"></div>')
                 : '<div class="text-[11px] text-zinc-600">No NetJets pilot on tour today</div>';
             const sys = att.system;

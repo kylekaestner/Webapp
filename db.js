@@ -241,6 +241,9 @@ function initDB() {
         db.run(`ALTER TABLE pilot_tour_tail ADD COLUMN tail_since TEXT`, () => {});
         db.run(`ALTER TABLE pilot_tour_tail ADD COLUMN next_start_airport TEXT`, () => {});
         db.run(`ALTER TABLE pilot_tour_tail ADD COLUMN start_guess INTEGER DEFAULT 0`, () => {});
+        // When the pilot (or admin) last saved this tour's tail. created_at is the first save. Shown on the
+        // admin dashboard so a leg that predates the pilot's setup can be told apart.
+        db.run(`ALTER TABLE pilot_tour_tail ADD COLUMN edited_at TEXT`, () => {});
         // Where each NetJets tail last flew to. The feed records it comes from expire after 5 days, so a
         // tail that sat in maintenance longer had no known position (Mack's EJA10 at ICT, 11/21).
         db.run(`CREATE TABLE IF NOT EXISTS nj_tail_position (

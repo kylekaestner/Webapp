@@ -3495,7 +3495,7 @@ app.put('/api/pilots/:pilotKey/tour-tail', (req, res) => {
                 // Still flying the old tail toward a named last leg: a new tail waits for that leg
                 // to land (_netjetsLegCreationPass makes the switch), or swapping now would cancel it.
                 if (isSwap && priorRow.last_leg_id && !priorRow.last_leg_done) {
-                    return db.run(`UPDATE pilot_tour_tail SET next_tail=?, next_start_airport=? WHERE pilot_id=? AND tour_start_date=?`, [cleanTail, cleanStartAirport, pilotRow.id, tourStartDate], err1b => {
+                    return db.run(`UPDATE pilot_tour_tail SET next_tail=?, next_start_airport=?, edited_at=? WHERE pilot_id=? AND tour_start_date=?`, [cleanTail, cleanStartAirport, new Date().toISOString(), pilotRow.id, tourStartDate], err1b => {
                         if (err1b) return res.status(500).json({ error: err1b.message });
                         res.json({ success: true, queued: true });
                     });
@@ -3521,9 +3521,10 @@ app.put('/api/pilots/:pilotKey/tour-tail', (req, res) => {
                     const startAirportSql = isSwap
                         ? `start_airport=excluded.start_airport, last_leg_id=NULL, next_tail=NULL, next_start_airport=NULL, start_guess=0, tail_since=excluded.tail_since`
                         : `start_guess=CASE WHEN excluded.start_airport IS NULL OR excluded.start_airport=start_airport THEN start_guess ELSE 0 END, start_airport=COALESCE(excluded.start_airport, start_airport)`;
-                    db.run(`INSERT INTO pilot_tour_tail (pilot_id, tour_start_date, tail, start_airport, tail_since) VALUES (?, ?, ?, ?, ?)
-                            ON CONFLICT(pilot_id, tour_start_date) DO UPDATE SET tail=excluded.tail, ${startAirportSql}`,
-                        [pilotRow.id, tourStartDate, cleanTail, cleanStartAirport, isSwap || flewAnother ? new Date().toISOString() : null], function(err2) {
+                    // edited_at: when the tour was last saved (created_at is the first save), for the dashboard and Lookup
+                    db.run(`INSERT INTO pilot_tour_tail (pilot_id, tour_start_date, tail, start_airport, tail_since, edited_at) VALUES (?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(pilot_id, tour_start_date) DO UPDATE SET tail=excluded.tail, edited_at=excluded.edited_at, ${startAirportSql}`,
+                        [pilotRow.id, tourStartDate, cleanTail, cleanStartAirport, isSwap || flewAnother ? new Date().toISOString() : null, new Date().toISOString()], function(err2) {
                             if (err2) return res.status(500).json({ error: err2.message });
                             // Back on a tail closed out earlier this tour (Reset, or a swap away and back): its legs
                             // that haven't departed come back. Only a close-out leaves a row both complete and
@@ -3569,7 +3570,7 @@ app.put('/api/pilots/:pilotKey/tour-tail/last-leg', (req, res) => {
             if (!cs) return res.status(404).json({ error: 'No tail saved for this tour' });
             const keyLike = `${cs}|${tourStartDate}|%`;
             const restore = cb => db.run(`UPDATE segments SET auto_leg_cancelled=0 WHERE pilot_id=? AND auto_leg_key LIKE ? AND auto_leg_cancelled=2`, [tailRow.pilot_id, keyLike], cb);
-            const setLastLeg = (id, cb) => db.run(`UPDATE pilot_tour_tail SET last_leg_id=?, next_tail=CASE WHEN ? IS NULL THEN NULL ELSE next_tail END WHERE pilot_id=? AND tour_start_date=?`, [id, id, tailRow.pilot_id, tourStartDate], cb);
+            const setLastLeg = (id, cb) => db.run(`UPDATE pilot_tour_tail SET last_leg_id=?, next_tail=CASE WHEN ? IS NULL THEN NULL ELSE next_tail END, edited_at=? WHERE pilot_id=? AND tour_start_date=?`, [id, id, new Date().toISOString(), tailRow.pilot_id, tourStartDate], cb);
             if (!segmentId) return restore(() => setLastLeg(null, () => res.json({ success: true, removed: 0 })));
             db.get(`SELECT id, departure_time FROM segments WHERE id=? AND pilot_id=? AND auto_leg_key LIKE ?`, [segmentId, tailRow.pilot_id, keyLike], (err2, leg) => {
                 if (err2) return res.status(500).json({ error: err2.message });
@@ -6139,7 +6140,11 @@ async function _netjetsLegCreationPass(db, onDutyList) {
             // An in-advance leg 3h+ past its departure with still no departure/track/arrival
             // event: NetJets dropped the plan without sending a cancellation (11% of filed plans
             // fleet-wide, research log 2026-10-30..11-03). Never created, or cancelled if it was.
-            const staleInAdvance = leg.inAdvance && Date.now() - new Date(depTime).getTime() > 3 * 60 * 60 * 1000;
+            // Any leg, not only in-advance ones: a TFDM plan that never moved is just as dead. Mack's EJA22
+            // HOU->ADS (12/1 14:00Z, never flew) was created on 12/5 from restored TFDM data and showed as
+            // his first leg. Real movement on either feed keeps it.
+            const neverMoved = !REALLY_DEPARTED_RE.test(flightState) && !_tfmsLegFlown(legTimes);
+            const staleInAdvance = neverMoved && Date.now() - new Date(depTime).getTime() > 3 * 60 * 60 * 1000;
             if (!row && staleInAdvance) continue;
 
             if (!row) {
@@ -8025,7 +8030,7 @@ app.get('/api/admin/attention', requireAdmin, async (req, res) => {
         for (const p of nj) {
             const tourStart = await new Promise(ok => _netjetsTourStartServer(db, p.id, today, ok));
             if (!tourStart) continue;
-            const tailRow = (await q(`SELECT tail, start_airport FROM pilot_tour_tail WHERE pilot_id=? AND tour_start_date=?`, [p.id, tourStart]))[0];
+            const tailRow = (await q(`SELECT tail, start_airport, created_at, edited_at FROM pilot_tour_tail WHERE pilot_id=? AND tour_start_date=?`, [p.id, tourStart]))[0];
             if (!tailRow?.tail) { attention.push({ kind: 'netjets', pilotKey: p.pilot_key, name: p.name, text: `On tour (since ${tourStart}) with no tail saved` }); netjets.push({ pilotKey: p.pilot_key, name: p.name, tourStart, tail: null, legs: [] }); continue; }
             const cs = ejaFlightNumber(String(tailRow.tail).toUpperCase().trim());
             const from = new Date(now - 12 * 3600000).toISOString(), to = new Date(now + 36 * 3600000).toISOString();
@@ -8033,7 +8038,8 @@ app.get('/api/admin/attention', requireAdmin, async (req, res) => {
                 FROM segments WHERE pilot_id=? AND auto_leg_key LIKE ? AND departure_time BETWEEN ? AND ? ORDER BY departure_time`, [p.id, `${cs}|${tourStart}|%`, from, to]);
             const legTimes = cs ? tfms.getAllLegTimes(cs) : [];
             const moved = legTimes.filter(t => t.departedAt || t.arrivedAt).map(t => t.arrivedAt || t.departedAt);
-            netjets.push({ pilotKey: p.pilot_key, name: p.name, tourStart, tail: tailRow.tail, callsign: cs,
+            netjets.push({ pilotKey: p.pilot_key, name: p.name, tourStart, tail: tailRow.tail, callsign: cs, startAirport: tailRow.start_airport || null,
+                savedAt: tailRow.created_at ? Date.parse(tailRow.created_at.replace(' ', 'T') + 'Z') : null, editedAt: tailRow.edited_at ? Date.parse(tailRow.edited_at) : null,
                 lastMovedAt: moved.length ? Math.max(...moved) : null,
                 legs: legs.map(l => ({ dep: l.departure_time, arr: l.arrival_time, from: norm3Airport(l.departure_airport), to: norm3Airport(l.arrival_airport),
                     state: l.auto_leg_cancelled ? 'hidden' : l.auto_leg_complete ? 'flown' : Date.parse(l.departure_time) <= now ? 'due' : 'planned' })) });
