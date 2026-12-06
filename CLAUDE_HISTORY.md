@@ -464,3 +464,7 @@ The same evening Brian's tour (EJA23) was saved, reset or re-saved, and saved ag
 ## One here-now rule for both maps (2026-12-06)
 
 James, at NetJets training in Columbus (logged ISP->JFK->CMH on 12/1, deadhead CMH->MCO on 12/9), showed CMH on the day map but ISP on his Route Map. The Route Map's pin was an older copy of the location logic: it trusted the last arrival for 36h, then assumed home. The day map follows the later rule (stay where you landed until the next logged flight). The day map's logic moved into `_pilotHereNow()`, and the Route Map calls it, so the two can't drift again. The server's `/here-now` debug endpoint is still a separate copy.
+
+## Earlier leg cleared a later leg's parked flag (2026-12-06)
+
+Logan's SKW6497 flew LAX→SAT, then SAT→LAX the same day. SAT→LAX parked at LAX (flight_log has it), but the map said "departure due". The background poller runs `unparkIfNewLeg()` for every row in its window. The morning LAX→SAT row had origin LAX, not the parked SAT, so it was taken for a new leg and cleared the flag on every poll. Now only a leg departing after the parked flight landed can clear it. Kyle pointed out that this keeps recurring (his SJJ turns, where the aircraft never shuts down). The lasting fix is per-leg live evidence for all flights, as NetJets already has.

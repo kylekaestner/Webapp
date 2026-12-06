@@ -4391,8 +4391,14 @@ function unpark(cs) {
 // than the leg that parked, this is a new leg, so the parked flag no longer applies.
 // Compared as airports, not strings: the schedule says TUS and the feeds say KTUS, and the raw
 // compare unparked every landed flight on the next 15s poll, leaving it "departure due".
-function unparkIfNewLeg(cs, origin) {
-    if (origin && _parkedOrigin[cs] && !sameAirport(origin, _parkedOrigin[cs])) unpark(cs);
+// depMs: that leg's scheduled departure. Only a leg leaving after the parked flight landed (45 min slack
+// for an early push) is a new one. An earlier leg of a reused flight number isn't: Logan's SKW6497 flew
+// LAX->SAT then SAT->LAX on 12/5, and every poll the morning LAX->SAT row cleared the evening leg's
+// parked flag, so the map read the landed SAT->LAX as "departure due".
+function unparkIfNewLeg(cs, origin, depMs = null) {
+    if (!origin || !_parkedOrigin[cs] || sameAirport(origin, _parkedOrigin[cs])) return;
+    if (depMs != null && _parkedAt[cs] && depMs < _parkedAt[cs] - 45 * 60000) return;
+    unpark(cs);
 }
 function isParked(cs) {
     if (!_parkedCallsigns.has(cs)) return false;
@@ -5401,7 +5407,7 @@ app.get('/api/live-position', async (req, res) => {
     // so it can clean up even if the scheduled arrival time hasn't passed yet.
     if (!isNetjetsLeg && isParked(callsign)) {
         const sw = swim.getSwimPosition(callsign);
-        unparkIfNewLeg(callsign, knownOrigin || sw?.origin);
+        unparkIfNewLeg(callsign, knownOrigin || sw?.origin, sinceUnixSec ? sinceUnixSec * 1000 : null);
         if (isParked(callsign)) {
             const hit = stdds.getGroundPosition(callsign) || sw;
             if (!(hit?.found && (hit.altFt ?? 0) > 2000)) return res.json({ found: false, parked: true });
@@ -6474,7 +6480,7 @@ async function runActiveFlightPoller() {
                         }
                     }
                     const sw = swim.getSwimPosition(callsign);
-                    unparkIfNewLeg(callsign, row.departure_airport || sw?.origin);
+                    unparkIfNewLeg(callsign, row.departure_airport || sw?.origin, depUTC ? depUTC.getTime() : null);
                     const hit = stdds.getGroundPosition(callsign) || sw;
                     // Same origin cross-check as /api/live-position's own parked-recovery branch
                     // (see its comment) -- this is the poller's copy of the identical unguarded
