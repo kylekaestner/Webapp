@@ -6799,5 +6799,6 @@ if (TEST) module.exports = {
     unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
     _njDepartedMs, _tfmsLegFlown, _tfmsLegFlownNear, _tfmsLegCancelled, _tfmsPlanFor,
     _netjetsTailElsewhere, _netjetsUpcomingChain, _tfmsOnlyFlownLegs, _findExistingNetjetsLeg, _njChainStart,
+    _njLegDone, _netjetsRowTimes, _njHiddenReason, _isLastLegRefile, _tfmsLegArrived, _tourStartDateForServer, _resolveRotationAtServer,
     state: { _parkedAt, _parkedOrigin, _parkedCallsigns, _everAirborneAt, _everAirborneOrigin, _everAirborneCallsigns },
 };
