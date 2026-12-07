@@ -97,6 +97,16 @@ function mergeEntry(cs, fields) {
 // switches only after that one has been quiet TRAIL_SOURCE_QUIET_MS, and keeps points TRAIL_MIN_GAP_MS apart.
 const TRAIL_SOURCE_QUIET_MS = 20000;
 const TRAIL_MIN_GAP_MS = 4000;
+const TRAIL_REVERSAL_MS = 15000;
+// Change of direction at b, in degrees, going a -> b -> c ([lat, lon] points)
+function _turnDeg(a, b, c) {
+    const R = Math.PI / 180;
+    const brg = (p, q) => Math.atan2(Math.sin((q[1] - p[1]) * R) * Math.cos(q[0] * R),
+        Math.cos(p[0] * R) * Math.sin(q[0] * R) - Math.sin(p[0] * R) * Math.cos(q[0] * R) * Math.cos((q[1] - p[1]) * R)) / R;
+    if ((a[0] === b[0] && a[1] === b[1]) || (b[0] === c[0] && b[1] === c[1])) return 0;
+    const d = Math.abs(brg(a, b) - brg(b, c)) % 360;
+    return d > 180 ? 360 - d : d;
+}
 function addTrailPoint(entry, fields, now) {
     const src = `${fields.source || ''}:${fields.airport || ''}`;
     if (entry.trailSrc && entry.trailSrc !== src && now - (entry.trailSrcAt || 0) < TRAIL_SOURCE_QUIET_MS) return false;
@@ -105,6 +115,17 @@ function addTrailPoint(entry, fields, now) {
     entry.trail = entry.trail || [];
     const last = entry.trail[entry.trail.length - 1];
     if (last && now - last[2] < TRAIL_MIN_GAP_MS) return false;
+    // The sources can also share one label (two sensors at one facility: EJA22/EJA23 kept reversing
+    // after the source pin). A jet can't turn around within seconds, so a point that sends the line back
+    // the way it came within TRAIL_REVERSAL_MS is a late report from another sensor and is skipped.
+    const prev = entry.trail[entry.trail.length - 2];
+    // Of the two, the late one is the point nearer where the line came from: if the new point is further
+    // along than the last one, the last one was the late report and is replaced.
+    if (prev && last && now - last[2] < TRAIL_REVERSAL_MS && _turnDeg(prev, last, [fields.lat, fields.lon]) > 120) {
+        const d2 = (p, q) => (p[0] - q[0]) ** 2 + ((p[1] - q[1]) * Math.cos(p[0] * Math.PI / 180)) ** 2;
+        if (d2(prev, [fields.lat, fields.lon]) <= d2(prev, last)) return false;
+        entry.trail.pop();
+    }
     entry.trail.push([fields.lat, fields.lon, now]);
     if (entry.trail.length > 4000) entry.trail.splice(0, entry.trail.length - 4000);
     return true;

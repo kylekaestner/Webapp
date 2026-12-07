@@ -251,4 +251,4 @@ The app decides "departure due", so it reports it: `_reportStuckDue()` sends one
 
 ### STDDS trail: one radar source at a time
 
-Near a big airport several STDDS sources report the same aircraft (terminal radar from more than one facility, surface radar), each a second or more behind the other. `stdds.js addTrailPoint()` keeps the trail on one source+facility (`source:airport`) and switches only after it's been quiet 20 s, with points at least 4 s apart. Mixing them drew a back-and-forth comb (EJA22 into MIA, 12/6). `tests/trail.test.js`.
+Near a big airport several STDDS sources report the same aircraft (terminal radar from more than one facility or sensor, surface radar), each a second or more behind the other. `stdds.js addTrailPoint()` keeps the trail on one source+facility (`source:airport`, switching after 20 s quiet), keeps points 4 s apart, and since two sensors can share one label, handles a sharp reversal (>120° within 15 s): the late point is whichever is nearer where the line came from, and it is dropped. Mixing them drew a back-and-forth comb (EJA22 into MIA, EJA23, 12/6). `tests/trail.test.js`.
