@@ -508,3 +508,7 @@ Parser cleanup the same day (Kyle's call): removed the old SkyWest CSV parser (n
 ## STDDS trail comb (2026-12-06)
 
 Mack's EJA22 into MIA drew a sawtooth and doubled lines. The trail came from STDDS: 1,680 points with 524 sharp reversals 1-4 s apart, i.e. more than one radar source reporting the jet, each slightly behind, all appended as they arrived. Fixed by keeping the trail on one source+facility at a time (switch after 20 s quiet) and 4 s minimum spacing. Not checked: whether SWIM (SFDPS) shows the same at center boundaries; it also stamps arrival time.
+
+## Splitting server.js: NetJets helpers moved to netjets.js (2026-12-06)
+
+Step 4, first half. 37 helpers and constants (callsigns, seam tables, tour start dates, _tfmsLeg*, _nj*, the chain and tail-elsewhere checks, resolveNetjetsLegsForDisplay, the match tolerances, _collapseSameDepartureLegs) moved unchanged into netjets.js; server.js imports them back. The leg-creation pass (_netjetsLegCreationPass and friends) stays in server.js for now: it reads the database and the live parked/airborne state. Checked: 55 tests and a clean start; the NetJets Lookup pages for the active tails are compared before and after the deploy.
