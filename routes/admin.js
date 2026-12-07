@@ -28,6 +28,29 @@ app.get('/api/admin/friends/:pilotKey', (req, res) => {
     });
 });
 
+// Every friendship and pending request, plus each account's hidden-crew list, for the admin Friends tab.
+app.get('/api/admin/friendships', (req, res) => {
+    const db = getDB();
+    _resolvePilotToken(req.query.token, db, (status, msg, callerKey) => {
+        if (status) return res.status(status).json({ error: msg });
+        if (callerKey !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+        db.all(`SELECT pilot_key, name, role, color, shared_by, hidden_crew FROM pilots WHERE pilot_key != 'admin' ORDER BY name`, (err, pilots) => {
+            if (err) return res.status(500).json({ error: err.message });
+            db.all(`SELECT requester_key, recipient_key, status, created_at, responded_at FROM friend_requests`, (err2, links) => {
+                if (err2) return res.status(500).json({ error: err2.message });
+                res.json({
+                    pilots: pilots.map(p => {
+                        let hidden = [];
+                        try { hidden = JSON.parse(p.hidden_crew || '[]'); } catch (_) {}
+                        return { pilotKey: p.pilot_key, name: p.name, role: p.role, color: p.color, sharedBy: p.shared_by, hidden: Array.isArray(hidden) ? hidden : [] };
+                    }),
+                    links,
+                });
+            });
+        });
+    });
+});
+
 // Directly create an accepted friendship between pilotA and pilotB. If a pending request already
 // exists in either direction, upgrade it instead of inserting a conflicting second row.
 app.post('/api/admin/friends', (req, res) => {

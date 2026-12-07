@@ -99,6 +99,7 @@ DELETE /api/friends/:key                  unfriend
 POST /api/friends/seed                    one-time crew→friends migration
 GET  /api/crew-visibility / PUT ...       read/write caller's hidden_crew
 GET  /api/admin/friends/:pilotKey         admin: any pilot's friends/incoming/outgoing
+GET  /api/admin/friendships               admin: every account (with hidden_crew) and every friend_requests row
 POST /api/admin/friends / DELETE ...      admin: directly assign/remove a friendship
 GET  /api/intel / POST / PUT /:id / DELETE /:id / POST /:id/vote
 GET  /api/notifications / PATCH /read
@@ -112,7 +113,7 @@ GET  /api/pilots/:key/here-now            debug: HERE-NOW priority-chain reimple
 
 ## Admin panel (`openAdminPanel()`, frontend/src/admin/admin.js)
 
-Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard/Intel tab switcher (`switchAdminTab()`).
+Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard/Friends/Intel tab switcher (`switchAdminTab()`).
 
 **Users tab**: `loadAdminUsers()` → `/api/pilots` → `renderAdminUserList()` as a responsive card grid, search box (`#admin-user-search` → `filterAdminUsers()`).
 
@@ -132,9 +133,11 @@ Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", 
 
 Below those are the totals (flights, airports, active this week, Crew Intel tips), feature adoption, upload activity, Crew Intel by category, top airports and usage.
 
+**Friends tab** (`loadAdminFriends()`, `GET /api/admin/friendships`, admin only: every account with its `hidden_crew`, and every `friend_requests` row): pending requests across everyone, newest first, each with Accept (`POST /api/admin/friends`, which upgrades the pending row and notifies both) and Cancel (`DELETE /api/admin/friends`); then a card per pilot and per view-only account with their friends, view-only friends, whom they hide from their own view, and "No friends yet" outlined. Edit opens the Edit User modal (loading the Users list first if the panel opened on this tab).
+
 **Intel tab** (`loadAdminIntel()`): every Crew Intel entry from `GET /api/intel`, newest first by edit or add time, with airport, category, score, author and Delete (`DELETE /api/intel/:id`, which admin may use on any entry).
 
-**Edit/Add User modal (`#edit-user-modal`)**: view-only toggle (role='viewer', hides pilot-specific fields); airline selector determines `parser_type` (GoJet→`ics_rosterbuster`, SkyWest→`vcs_skywest`, Republic→`csv`, Sun Country→`ics_scx`, Atlas Air→`ics_ecrew`, Delta→`ics_delta_micrew`, American→`ics_american`, Southwest→`ics_southwest`, SpiritJets(corporate)→`schedaero`, NetJets(admin-only)→`manual_netjets`, Other→`other`); friends toggle list (`#edit-user-friends-section`); `saveUser()` → POST/PUT `/api/pilots`; after save alerts the generated `?u=TOKEN` personal link.
+**Edit/Add User modal (`#edit-user-modal`)**: view-only toggle (role='viewer', hides pilot-specific fields); airline selector determines `parser_type` (GoJet→`ics_rosterbuster`, SkyWest→`vcs_skywest`, Republic→`csv`, Sun Country→`ics_scx`, Atlas Air→`ics_ecrew`, Delta→`ics_delta_micrew`, American→`ics_american`, Southwest→`ics_southwest`, SpiritJets(corporate)→`schedaero`, NetJets(admin-only)→`manual_netjets`, Other→`other`); friends toggle list (`#edit-user-friends-section`) with each friendship's start date, and above it the pilot's pending requests, sent and received, with Accept and Cancel (`#edit-user-requests`); `saveUser()` → POST/PUT `/api/pilots`; after save alerts the generated `?u=TOKEN` personal link.
 
 **`role` field** is optional, cosmetic metadata (Profile sheet subtitle + a small label on Crossings cards) — nothing in parsing/sync/access-control/friends reads it.
 

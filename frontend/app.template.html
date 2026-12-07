@@ -1306,6 +1306,7 @@
         <div class="flex gap-2 px-4 md:px-8 pb-4">
             <button id="admin-tab-users" onclick="switchAdminTab('users')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Users</button>
             <button id="admin-tab-dashboard" onclick="switchAdminTab('dashboard')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Dashboard</button>
+            <button id="admin-tab-friends" onclick="switchAdminTab('friends')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Friends</button>
             <button id="admin-tab-intel" onclick="switchAdminTab('intel')" class="flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors">Intel</button>
         </div>
     </div>
@@ -1319,6 +1320,8 @@
         </div>
     </div>
     <div id="admin-dashboard-pane" class="hidden overflow-y-auto flex-1 min-h-0 p-4 md:p-8 space-y-5 max-w-5xl mx-auto w-full" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))"></div>
+    <!-- Every pending request, then each account's friends and hidden crew (loadAdminFriends) -->
+    <div id="admin-friends-pane" class="hidden overflow-y-auto flex-1 min-h-0 p-4 md:p-8 space-y-5 max-w-5xl mx-auto w-full" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))"></div>
     <!-- Most recent Crew Intel entries, newest first (loadAdminIntel) -->
     <div id="admin-intel-pane" class="hidden overflow-y-auto flex-1 min-h-0 p-4 md:p-8 space-y-2 max-w-5xl mx-auto w-full" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))"></div>
 </div>
@@ -1415,6 +1418,7 @@
         <div id="edit-user-friends-section" class="hidden space-y-1.5 pt-2 border-t border-zinc-800">
             <p class="text-[9px] font-black text-zinc-500 uppercase tracking-widest pt-4">Friends</p>
             <p class="text-[10px] text-zinc-600 -mt-1">Toggle to instantly add or remove a friendship — no request needed.</p>
+            <div id="edit-user-requests" class="hidden space-y-1.5 pb-2"></div>
             <div id="edit-user-friends-list" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
         </div>
         <div id="edit-user-error" class="hidden text-xs text-red-400 font-bold"></div>

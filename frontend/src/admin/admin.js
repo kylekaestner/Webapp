@@ -7,7 +7,7 @@ async function openAdminPanel(tab = 'users') {
         }
 
         async function switchAdminTab(tab) {
-            const tabs = { users: 'admin-user-list', dashboard: 'admin-dashboard-pane', intel: 'admin-intel-pane' };
+            const tabs = { users: 'admin-user-list', dashboard: 'admin-dashboard-pane', friends: 'admin-friends-pane', intel: 'admin-intel-pane' };
             if (!tabs[tab]) tab = 'users';
             for (const [t, pane] of Object.entries(tabs)) {
                 document.getElementById(`admin-tab-${t}`).className = `flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors ${t === tab ? 'bg-indigo-600 text-white' : 'bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'}`;
@@ -16,6 +16,7 @@ async function openAdminPanel(tab = 'users') {
             document.getElementById('admin-add-user-btn').classList.toggle('hidden', tab !== 'users');
             if (tab === 'users') await loadAdminUsers();
             else if (tab === 'dashboard') await loadAdminDashboard();
+            else if (tab === 'friends') await loadAdminFriends();
             else await loadAdminIntel();
         }
 
@@ -53,6 +54,68 @@ async function openAdminPanel(tab = 'users') {
             if (!r || !r.ok) { showToast('Delete failed', 'error'); return; }
             showToast('Entry deleted');
             loadAdminIntel();
+        }
+
+        // Edit User reads the Users list, which isn't loaded yet when the panel opened on this tab.
+        async function _adminEditFromFriends(pilotKey) {
+            if (!_adminUsers.length) await loadAdminUsers();
+            openEditUserModal(pilotKey);
+        }
+
+        // Friends tab: every pending request (Accept / Cancel), then each account's friends and the crew they hide.
+        async function loadAdminFriends() {
+            const pane = document.getElementById('admin-friends-pane');
+            pane.innerHTML = '<div class="flex items-center justify-center gap-2 py-8 text-zinc-500 text-xs font-bold"><div class="spinner"></div><span>Loading…</span></div>';
+            let data;
+            try {
+                const r = await fetch(`${API_BASE}/admin/friendships?token=${encodeURIComponent(myToken)}`);
+                if (!r.ok) throw new Error();
+                data = await r.json();
+            } catch { pane.innerHTML = '<div class="text-red-400 text-xs font-bold py-6 text-center">Failed to load friendships</div>'; return; }
+            const byKey = Object.fromEntries(data.pilots.map(p => [p.pilotKey, p]));
+            const nameOf = k => byKey[k]?.name || k;
+            const colorOf = k => byKey[k]?.color || PILOT_COLORS[k] || '#6366f1';
+            const chip = k => `<span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-lg" style="background:${colorOf(k)}22;color:${colorOf(k)}">${escapeHtml(nameOf(k))}</span>`;
+            const section = (title, body) => `<div class="space-y-2"><p class="text-[9px] font-black text-zinc-500 uppercase tracking-widest">${title}</p>${body}</div>`;
+
+            const pending = data.links.filter(l => l.status !== 'accepted').sort((a, b) => _adminDbMs(b.created_at) - _adminDbMs(a.created_at));
+            const pendingHtml = pending.length ? pending.map(l => `
+                <div class="flex items-center gap-2 rounded-xl p-3" style="background:#111113;border:1px solid #1c1c1f">
+                    <div class="flex-1 min-w-0 text-sm">
+                        <div class="flex flex-wrap items-center gap-1.5">${chip(l.requester_key)}<span class="text-zinc-500 text-xs">asked</span>${chip(l.recipient_key)}</div>
+                        <div class="text-[10px] text-zinc-600 mt-1">${_adminAgo(_adminDbMs(l.created_at))}, waiting on ${escapeHtml(nameOf(l.recipient_key))}</div>
+                    </div>
+                    <button onclick="_adminResolveRequest('${l.requester_key}', '${l.recipient_key}', true, 'tab')" class="text-[10px] font-black uppercase px-2.5 py-1.5 rounded-lg bg-emerald-700/40 text-emerald-300 hover:bg-emerald-700/60">Accept</button>
+                    <button onclick="_adminResolveRequest('${l.requester_key}', '${l.recipient_key}', false, 'tab')" class="text-[10px] font-black uppercase px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-red-400">Cancel</button>
+                </div>`).join('') : '<div class="text-xs text-zinc-600">No pending requests</div>';
+
+            const friendsOf = {};
+            for (const l of data.links) {
+                if (l.status !== 'accepted') continue;
+                (friendsOf[l.requester_key] = friendsOf[l.requester_key] || []).push(l.recipient_key);
+                (friendsOf[l.recipient_key] = friendsOf[l.recipient_key] || []).push(l.requester_key);
+            }
+            const card = p => {
+                const fr = (friendsOf[p.pilotKey] || []).filter(k => byKey[k]).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+                const pilotsFr = fr.filter(k => byKey[k].role !== 'viewer'), viewersFr = fr.filter(k => byKey[k].role === 'viewer');
+                const hidden = p.hidden.filter(k => byKey[k]);
+                return `<div class="rounded-xl p-3.5 space-y-2" style="background:#111113;border:1px solid ${fr.length ? '#1c1c1f' : '#78350f'}">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-black" style="color:${colorOf(p.pilotKey)}">${escapeHtml(p.name || p.pilotKey)}</span>
+                        ${p.sharedBy ? `<span class="text-[10px] text-zinc-500">via ${escapeHtml(nameOf(p.sharedBy))}</span>` : ''}
+                        <span class="flex-1"></span>
+                        <button onclick="_adminEditFromFriends('${p.pilotKey}')" class="text-[10px] font-black uppercase text-zinc-500 hover:text-indigo-400">Edit</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">${pilotsFr.length ? pilotsFr.map(chip).join('') : `<span class="text-xs ${p.role === 'viewer' ? 'text-zinc-600' : 'text-amber-500'}">${p.role === 'viewer' ? 'Sees nobody' : 'No friends yet'}</span>`}</div>
+                    ${viewersFr.length ? `<div class="text-[10px] text-zinc-500">View only: ${viewersFr.map(k => escapeHtml(nameOf(k))).join(', ')}</div>` : ''}
+                    ${hidden.length ? `<div class="text-[10px] text-zinc-500">Hides from their view: ${hidden.map(k => escapeHtml(nameOf(k))).join(', ')}</div>` : ''}
+                </div>`;
+            };
+            const pilots = data.pilots.filter(p => p.role !== 'viewer'), viewers = data.pilots.filter(p => p.role === 'viewer');
+            pane.innerHTML =
+                section(`Pending requests · ${pending.length}`, pendingHtml) +
+                section(`Pilots · ${pilots.length}`, `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${pilots.map(card).join('')}</div>`) +
+                (viewers.length ? section(`View-only accounts · ${viewers.length}`, `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${viewers.map(card).join('')}</div>`) : '');
         }
 
         function closeAdminPanel() {
@@ -488,6 +551,7 @@ async function openAdminPanel(tab = 'users') {
         // Admin-only friend management inside the edit-user modal — bypasses the request/accept
         // flow (POST/DELETE /api/admin/friends create or remove an already-accepted row directly).
         let _editUserFriendKeys = new Set(); // accepted friends of the pilot currently being edited
+        let _editUserFriendSince = {};      // pilotKey -> when that friendship started
 
         // Read-only admin view into a NetJets pilot's self-service rotation/tour data (set by the
         // pilot themselves in My Info -- admin has no edit UI for this, just visibility, same
@@ -537,13 +601,51 @@ async function openAdminPanel(tab = 'users') {
         async function _loadEditUserFriends(pilotKey) {
             const listEl = document.getElementById('edit-user-friends-list');
             listEl.innerHTML = `<p class="text-xs text-zinc-600 py-1">Loading…</p>`;
+            let data = {};
             try {
-                const data = await fetch(`${API_BASE}/admin/friends/${pilotKey}?token=${encodeURIComponent(myToken)}`).then(r => r.json());
-                _editUserFriendKeys = new Set((data.friends || []).map(f => f.pilotKey));
-            } catch {
-                _editUserFriendKeys = new Set();
-            }
+                data = await fetch(`${API_BASE}/admin/friends/${pilotKey}?token=${encodeURIComponent(myToken)}`).then(r => r.json());
+            } catch {}
+            _editUserFriendKeys = new Set((data.friends || []).map(f => f.pilotKey));
+            _editUserFriendSince = Object.fromEntries((data.friends || []).map(f => [f.pilotKey, f.since]));
+            _renderEditUserRequests(pilotKey, data.incoming || [], data.outgoing || []);
             _renderEditUserFriendsList(pilotKey);
+        }
+
+        // SQLite datetime ('YYYY-MM-DD HH:MM:SS', UTC) to ms.
+        const _adminDbMs = s => Date.parse(String(s || '').replace(' ', 'T') + 'Z') || 0;
+
+        // Pending requests for the pilot being edited: theirs waiting on someone, and others' waiting on them.
+        function _renderEditUserRequests(pilotKey, incoming, outgoing) {
+            const el = document.getElementById('edit-user-requests');
+            const rows = [
+                ...incoming.map(r => ({ ...r, dir: 'in' })),
+                ...outgoing.map(r => ({ ...r, dir: 'out' })),
+            ];
+            if (!rows.length) { el.innerHTML = ''; el.classList.add('hidden'); return; }
+            el.classList.remove('hidden');
+            el.innerHTML = `<p class="text-[9px] font-black text-amber-500 uppercase tracking-widest">Pending requests</p>` + rows.map(r => `
+                <div class="flex items-center gap-2 py-2 px-3 rounded-xl" style="border:1px solid #3f3f46">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-sm font-black text-white truncate">${escapeHtml(r.name || r.pilotKey)}</div>
+                        <div class="text-[10px] text-zinc-500">${r.dir === 'in' ? 'Sent to this pilot' : 'Sent by this pilot'} · ${_adminAgo(_adminDbMs(r.since))}${r.isViewer ? ' · view only' : ''}</div>
+                    </div>
+                    <button onclick="_adminResolveRequest('${pilotKey}', '${r.pilotKey}', true, 'edit')" class="text-[10px] font-black uppercase px-2.5 py-1.5 rounded-lg bg-emerald-700/40 text-emerald-300 hover:bg-emerald-700/60">Accept</button>
+                    <button onclick="_adminResolveRequest('${pilotKey}', '${r.pilotKey}', false, 'edit')" class="text-[10px] font-black uppercase px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-red-400">Cancel</button>
+                </div>`).join('');
+        }
+
+        // Accept a pending request (POST upgrades it to a friendship and notifies both) or cancel it (DELETE).
+        async function _adminResolveRequest(pilotA, pilotB, accept, from) {
+            try {
+                const r = await fetch(`${API_BASE}/admin/friends`, {
+                    method: accept ? 'POST' : 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: myToken, pilotA, pilotB })
+                });
+                if (!r.ok) { showToast('Could not update the request', 'error'); return; }
+                showToast(accept ? 'Request accepted' : 'Request cancelled');
+                if (from === 'edit') _loadEditUserFriends(pilotA); else loadAdminFriends();
+            } catch { showToast('Network error', 'error'); }
         }
 
         function _renderEditUserFriendsList(pilotKey) {
@@ -559,7 +661,7 @@ async function openAdminPanel(tab = 'users') {
                 return `<label class="flex items-center justify-between py-2 px-3 rounded-xl cursor-pointer transition-colors ${on ? '' : 'opacity-50'}" style="background:${on ? c+'14' : 'transparent'};border:1px solid ${on ? c+'50' : '#3f3f46'}">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0" style="background:${c}22;color:${c}">${(u.name || u.pilot_key)[0].toUpperCase()}</div>
-                        <span class="text-sm font-black text-white truncate">${escapeHtml(u.name || u.pilot_key)}</span>
+                        <div class="min-w-0"><span class="block text-sm font-black text-white truncate">${escapeHtml(u.name || u.pilot_key)}</span>${on && _editUserFriendSince[u.pilot_key] ? `<span class="block text-[10px] text-zinc-500">friends since ${new Date(_adminDbMs(_editUserFriendSince[u.pilot_key])).toLocaleDateString()}</span>` : ""}</div>
                     </div>
                     <div onclick="_toggleAdminFriend('${pilotKey}', '${u.pilot_key}', ${!on})" class="w-11 h-6 rounded-full flex items-center transition-all cursor-pointer px-0.5 shrink-0" style="background:${on ? c+'cc' : '#3f3f46'}">
                         <div class="w-5 h-5 rounded-full bg-white shadow transition-transform" style="transform:translateX(${on ? '20px' : '0px'})"></div>
@@ -576,8 +678,7 @@ async function openAdminPanel(tab = 'users') {
                     body: JSON.stringify({ token: myToken, pilotA: pilotKey, pilotB: otherKey })
                 });
                 if (!r.ok) { showToast('Could not update friendship', 'error'); return; }
-                if (makeFriend) _editUserFriendKeys.add(otherKey); else _editUserFriendKeys.delete(otherKey);
-                _renderEditUserFriendsList(pilotKey);
+                _loadEditUserFriends(pilotKey); // a new friendship may have been a pending request
             } catch { showToast('Network error', 'error'); }
         }
 
