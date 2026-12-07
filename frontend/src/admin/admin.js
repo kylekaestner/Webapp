@@ -98,7 +98,9 @@ async function openAdminPanel(tab = 'users') {
             const card = p => {
                 const fr = (friendsOf[p.pilotKey] || []).filter(k => byKey[k]).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
                 const pilotsFr = fr.filter(k => byKey[k].role !== 'viewer'), viewersFr = fr.filter(k => byKey[k].role === 'viewer');
-                const hidden = p.hidden.filter(k => byKey[k]);
+                // Only friends: a hidden non-friend is left over from before friendships (Sandy hid four pilots when
+                // view-only accounts saw everyone) and changes nothing, since nobody sees a non-friend anyway.
+                const hidden = p.hidden.filter(k => byKey[k] && fr.includes(k));
                 return `<div class="rounded-xl p-3.5 space-y-2" style="background:#111113;border:1px solid ${fr.length ? '#1c1c1f' : '#78350f'}">
                     <div class="flex items-center gap-2">
                         <span class="text-sm font-black" style="color:${colorOf(p.pilotKey)}">${escapeHtml(p.name || p.pilotKey)}</span>

@@ -133,7 +133,7 @@ Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", 
 
 Below those are the totals (flights, airports, active this week, Crew Intel tips), feature adoption, upload activity, Crew Intel by category, top airports and usage.
 
-**Friends tab** (`loadAdminFriends()`, `GET /api/admin/friendships`, admin only: every account with its `hidden_crew`, and every `friend_requests` row): pending requests across everyone, newest first, each with Accept (`POST /api/admin/friends`, which upgrades the pending row and notifies both) and Cancel (`DELETE /api/admin/friends`); then a card per pilot and per view-only account with their friends, view-only friends, whom they hide from their own view, and "No friends yet" outlined. Edit opens the Edit User modal (loading the Users list first if the panel opened on this tab).
+**Friends tab** (`loadAdminFriends()`, `GET /api/admin/friendships`, admin only: every account with its `hidden_crew`, and every `friend_requests` row): pending requests across everyone, newest first, each with Accept (`POST /api/admin/friends`, which upgrades the pending row and notifies both) and Cancel (`DELETE /api/admin/friends`); then a card per pilot and per view-only account with their friends, view-only friends, whom they hide from their own view (friends only: a hidden non-friend is a leftover from before friendships and changes nothing), and "No friends yet" outlined. Edit opens the Edit User modal (loading the Users list first if the panel opened on this tab).
 
 **Intel tab** (`loadAdminIntel()`): every Crew Intel entry from `GET /api/intel`, newest first by edit or add time, with airport, category, score, author and Delete (`DELETE /api/intel/:id`, which admin may use on any entry).
 
