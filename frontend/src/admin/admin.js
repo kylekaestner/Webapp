@@ -653,7 +653,9 @@ async function openAdminPanel(tab = 'users') {
 
         function _renderEditUserFriendsList(pilotKey) {
             const listEl = document.getElementById('edit-user-friends-list');
-            const candidates = _adminUsers.filter(u => u.pilot_key !== pilotKey && u.pilot_key !== 'admin' && u.role !== 'viewer');
+            // Friends first, then everyone else (dimmed); each group keeps the user-list order.
+            const candidates = _adminUsers.filter(u => u.pilot_key !== pilotKey && u.pilot_key !== 'admin' && u.role !== 'viewer')
+                .sort((a, b) => _editUserFriendKeys.has(b.pilot_key) - _editUserFriendKeys.has(a.pilot_key));
             if (!candidates.length) {
                 listEl.innerHTML = `<p class="text-xs text-zinc-600 py-1">No other pilots to friend yet.</p>`;
                 return;
