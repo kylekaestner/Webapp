@@ -151,9 +151,17 @@ app.put('/api/crew-visibility', (req, res) => {
     _resolvePilotToken(token, db, (status, msg, myKey) => {
         if (status) return res.status(status).json({ error: msg });
         const arr = Array.isArray(hidden) ? hidden.filter(k => typeof k === 'string') : [];
-        db.run(`UPDATE pilots SET hidden_crew=? WHERE pilot_key=?`, [JSON.stringify(arr), myKey], err => {
+        // Hiding is "stay friends, turn their view off": only a friend can be hidden. Admin sees everyone, so
+        // admin's list isn't limited.
+        const save = list => db.run(`UPDATE pilots SET hidden_crew=? WHERE pilot_key=?`, [JSON.stringify(list), myKey], err => {
             if (err) return res.status(500).json({ error: err.message });
             res.json({ success: true });
+        });
+        if (myKey === 'admin') return save(arr);
+        db.all(`SELECT requester_key, recipient_key FROM friend_requests WHERE status='accepted' AND (requester_key=? OR recipient_key=?)`, [myKey, myKey], (e, rows) => {
+            if (e) return res.status(500).json({ error: e.message });
+            const friends = new Set((rows || []).map(r => r.requester_key === myKey ? r.recipient_key : r.requester_key));
+            save(arr.filter(k => friends.has(k)));
         });
     });
 });
