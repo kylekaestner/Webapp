@@ -102,6 +102,8 @@ Use `<img src="/icon.svg">` with `border-radius` to match the rounded-square sty
 
 ## Calendar grid rendering (`render()` → grid branch)
 
+Status pill in the cell header: on phones (below `md`) the long ones show short (TRAINING→TRN, HARD OFF→HARD, SOFT DAY→SOFT, ON TOUR→TOUR, ON CALL→CALL), since an 8-letter pill beside a two-digit day runs past a ~50px cell. Wider screens show the full word.
+
 `render()` (frontend/src/views/render.js) rebuilds whichever view is active. It does **not** fetch — call `loadPilot()` first.
 
 **Grid mode logic per calendar cell:**

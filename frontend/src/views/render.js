@@ -168,7 +168,10 @@
                         if (bt.tourEnd === dateKey && bt.tour > 0) lines.push(`T ${formatDurationMinutes(bt.tour)}`);
                         if (lines.length) blockTop = `<span class="block-total hidden md:block flex-1 text-center text-[9px] font-black text-sky-400 leading-tight whitespace-nowrap">${lines.map(l => `<div>${l}</div>`).join('')}</span>`;
                     }
-                    html += `<div class="flex items-start justify-between px-2.5 pt-2 pb-1 shrink-0"><span class="text-base font-black font-mono leading-none day-number" style="${dayNumColor}">${d}</span>${blockTop}<span class="text-[7px] font-black px-1.5 py-[2px] rounded-full border border-current leading-none opacity-90">${tag}</span></div>`;
+                    // A phone cell is ~50px: an 8-letter tag next to a two-digit day runs past the edge, so phones get a short one.
+                    const _tagShort = { 'TRAINING': 'TRN', 'HARD OFF': 'HARD', 'SOFT DAY': 'SOFT', 'ON TOUR': 'TOUR', 'ON CALL': 'CALL' }[tag];
+                    const tagHtml = _tagShort ? `<span class="md:hidden">${_tagShort}</span><span class="hidden md:inline">${tag}</span>` : tag;
+                    html += `<div class="flex items-start justify-between px-2.5 pt-2 pb-1 shrink-0"><span class="text-base font-black font-mono leading-none day-number" style="${dayNumColor}">${d}</span>${blockTop}<span class="text-[7px] font-black px-1.5 py-[2px] rounded-full border border-current leading-none opacity-90">${tagHtml}</span></div>`;
                     // Scrollable flight list
                     html += `<div class="overflow-y-auto flex-1 px-1.5 pb-1.5 space-y-1">`;
                     const cellFlights = dayEvents.filter(e => e.type === 'flight' || e.type === 'ground')
