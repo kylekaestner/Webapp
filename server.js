@@ -12,12 +12,12 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const { getDB, generateToken, pruneFlightLog } = require('./db');
-const { DEMO_PILOTS, buildDemoSegments } = require('./demo-data');
-const swim = require('./swim');
-const stdds = require('./stdds');
-const tfms = require('./tfms');
-const tfdm = require('./tfdm');
+const { getDB, generateToken, pruneFlightLog } = require('./lib/db');
+const { DEMO_PILOTS, buildDemoSegments } = require('./lib/demo-data');
+const swim = require('./lib/swim');
+const stdds = require('./lib/stdds');
+const tfms = require('./lib/tfms');
+const tfdm = require('./lib/tfdm');
 // Test mode (CREWSYNC_TEST=1, set only by tests/): loading this file starts nothing. No port, no timers,
 // no cache files, and db.js uses the CREWSYNC_DB scratch database. Tests read functions from module.exports.
 const TEST = process.env.CREWSYNC_TEST === '1';
@@ -33,8 +33,8 @@ const _errorTimes = [];
         _origError(...args);
     };
 }
-const navdata = require('./navdata');
-const vnas = require('./vnas');
+const navdata = require('./lib/navdata');
+const vnas = require('./lib/vnas');
 _bootMark('modules + feed caches loaded');
 
 const app = express();
@@ -112,7 +112,7 @@ function sjjFlightNumber(tail) {
 }
 
 // NetJets helpers (netjets.js). The leg-creation pass below still lives here.
-const netjets = require('./netjets');
+const netjets = require('./lib/netjets');
 const {
     ejaFlightNumber, _seamKey, _lastFridayOfMonth, _computeSeamWindow, _seamDayValue, routeDest,
     _resolveRotationAtServer, _netjetsTourStartServer, _netjetsTourStartFromScheduleServer, _tourStartDateForServer, _findNearestAirportCode, _tfmsLegArrived,
@@ -254,7 +254,7 @@ function parseSchedaeroData(data, filterMonth, filterYear) {
 const {
     _aptCoords, _aptTimezone, _iataToIcaoApt, _icaoToIataApt, _aptRegion, _AIRPORT_RENAMES,
     iataToIcaoAirport, icaoToIataAirport, _kCodeCollides, norm3Airport, aptKey, sameAirport,
-} = require('./airports');
+} = require('./lib/airports');
 _bootMark('airport tables loaded');
 
 
@@ -877,7 +877,7 @@ const {
     _localAptMs, _pilotReachedAircraftMs, NETJETS_SWAP_GRACE_MS, _njHandover, NETJETS_MOVED_RE, _njLastMoved,
     _njPositionsSince, _saveNetjetsTailPositions, _njChainStart, _njHiddenReason, _isLastLegRefile, _findExistingNetjetsLeg,
     _netjetsLegPassRunning, _njFilterLogged, _pollNetjetsLegCreation, _netjetsLegCreationPass, checkNetjetsTourReminders,
-} = require('./netjets-legs').init({ getDB, TEST, _routeDurations, _routeDurationRecorded, _liveCache, _crossOperatorRouteDurationMin, _closeOutTourLegs, _recordRouteDuration, isParkedForOrigin, _notifyPilot, _lookupTzForAirport });
+} = require('./lib/netjets-legs').init({ getDB, TEST, _routeDurations, _routeDurationRecorded, _liveCache, _crossOperatorRouteDurationMin, _closeOutTourLegs, _recordRouteDuration, isParkedForOrigin, _notifyPilot, _lookupTzForAirport });
 if (!TEST) setTimeout(checkNetjetsTourReminders, 10000);
 if (!TEST) setInterval(checkNetjetsTourReminders, 6 * 60 * 60 * 1000);
 
@@ -1106,7 +1106,7 @@ function _resolveIntelAuthor(token, db, cb) {
 // Stats come from wrapped-stats.js, computed for every pilot on the server so a pilot's numbers and their
 // percentiles always agree. A pilot gets only their own stats and where they rank, never anyone else's
 // values. Until WRAPPED_OPENS only admin and the WRAPPED_PREVIEW pilots can open it.
-const { computeWrappedStats, percentiles: wrappedPercentiles, crossings: wrappedCrossings } = require('./wrapped-stats.js');
+const { computeWrappedStats, percentiles: wrappedPercentiles, crossings: wrappedCrossings } = require('./lib/wrapped-stats.js');
 const WRAPPED_OPENS = '2026-12-15';
 const WRAPPED_PREVIEW = new Set(['kyle']);
 const _wrappedCache = new Map(); // year -> { at, all }
@@ -1340,7 +1340,7 @@ if (!TEST) setInterval(async () => {
 // seconds above 500 MB. heap vs ext/buf separates JS objects from Solace's buffers, feeds shows a
 // backlog, and lag shows the event loop being blocked.
 if (!TEST) {
-    const { getFeedDepths } = require('./feed-queue');
+    const { getFeedDepths } = require('./lib/feed-queue');
     const TICK_MS = 15000, HIGH_RSS_MB = 500;
     const mb = n => Math.round(n / 1048576);
     let ticks = 0, expected = Date.now() + TICK_MS;

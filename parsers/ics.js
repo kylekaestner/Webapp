@@ -1,6 +1,6 @@
 // Calendar feed (.ics) parsers: generic ICS, RosterBuster (GoJet), Delta MiCrew, American MobileCCI, Southwest CrewHub, AIMS eCrew (Sun Country, Atlas).
 // Moved out of server.js unchanged (2026-12-06); tests/parsers.test.js pins the output.
-const { _aptTimezone } = require('../airports');
+const { _aptTimezone } = require('../lib/airports');
 const { formatICSDatetime, localTZToUTC } = require('./time');
 
 function parseICS(text) {

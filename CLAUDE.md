@@ -32,7 +32,7 @@ CrewSync is a private PWA for a group of pilots (Kyle, Adam, Sam, Logan, Drew, p
 
 Kyle also runs a Tampermonkey userscript (`public/frat-autofill.user.js`) that autofills PRISM SMS flight risk assessments from his CrewSync schedule — see its own section below.
 
-Prod server: `http://167.71.107.245:3000/` (managed via `pm2`, process name `dispatch`). **Deploy is git-based, not scp**: commit locally, `git push origin server`, then on the droplet `cd /var/www/Webapp && git pull origin server`, then `pm2 restart dispatch` after any `server.js`/`db.js` change (`public/app.html` changes don't need a restart, just a browser refresh). The droplet's `/var/www/Webapp` is itself a git clone of this same repo — `scp`-ing files directly onto it bypasses git and causes real drift between the droplet's git history and its running files. Always commit+push *before* deploying, never after — prod should never run code that isn't also on `origin/server`.
+Prod server: `http://167.71.107.245:3000/` (managed via `pm2`, process name `dispatch`). **Deploy is git-based, not scp**: commit locally, `git push origin server`, then on the droplet `cd /var/www/Webapp && git pull origin server`, then `pm2 restart dispatch` after any `server.js`, `lib/`, `routes/`, `live/` or `parsers/` change (`public/app.html` changes don't need a restart, just a browser refresh). The droplet's `/var/www/Webapp` is itself a git clone of this same repo — `scp`-ing files directly onto it bypasses git and causes real drift between the droplet's git history and its running files. Always commit+push *before* deploying, never after — prod should never run code that isn't also on `origin/server`.
 
 Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for the next meaningfully-sized batch of fixes, not every commit — see `CLAUDE_HISTORY.md` for the version-bump log if you need to know what shipped when.
 
@@ -42,25 +42,26 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 |---|---|
 | `frontend/` | Frontend source: `app.template.html` (markup, CSS, head scripts) + `src/**` (the app script, split by feature) + `files.json` (join order). Built into `public/app.html` + `public/app.js` + `public/app.css` (Tailwind 3.4.17, `frontend/tailwind.config.js`) by `scripts/build-frontend.js` |
 | `public/app.html`, `public/app.js` (+ `.map`), `public/app.css`, `public/pages.css` | **Generated** from `frontend/` (committed, served as-is). Don't edit. Class names must be written out in full or Tailwind won't generate them |
-| `server.js` | Startup, shared helpers, auth, Schedaero sync, live tracking; registers routes/ near the end |
+| `server.js` | Startup, shared helpers, auth, Schedaero sync; starts live/ and registers routes/ near the end |
 | `routes/` | The 88 endpoints, moved from server.js by area: `pilots.js`, `social.js` (friends, intel, notifications, push, share links, wrapped, settings), `admin.js` (admin, crew roster, Lookup, debug), `live.js` (flight status, live position, early landings, airports), `pages.js` (HTML pages, demo, join). Each exports `register(app, deps)`; server.js hands over what it uses. Paths are built from `ROOT` (the project folder), not the file's own folder |
-| `netjets-legs.js` | NetJets leg creation moved from server.js: the per-poll pass (create/update/close/hide rows), row times, tail handover, hidden-reason notes, tail positions, tour reminders. Reads server state, so server.js calls `init({ getDB, _liveCache, isParkedForOrigin, ... })` once |
-| `netjets.js` | NetJets helpers moved from server.js: callsigns, CC seam tables, tour start dates, the per-leg reading of TFMS/TFDM (landed, flying, chain, tail elsewhere), Lookup display resolution. server.js hands it `resolveRouteWaypoints` at startup |
+| `lib/` | The server's helper modules (everything below marked `lib/`, plus `wrapped-stats.js`). `server.js` stays in the project root because pm2 and `npm start` run it there. Modules in `lib/` build file paths from the project root (`path.join(__dirname, '..', ...)`), so `dispatch.db`, `feed-cache.db`, `data/` and the `.…_cache.json` files stay where they were |
+| `lib/netjets-legs.js` | NetJets leg creation moved from server.js: the per-poll pass (create/update/close/hide rows), row times, tail handover, hidden-reason notes, tail positions, tour reminders. Reads server state, so server.js calls `init({ getDB, _liveCache, isParkedForOrigin, ... })` once |
+| `lib/netjets.js` | NetJets helpers moved from server.js: callsigns, CC seam tables, tour start dates, the per-leg reading of TFMS/TFDM (landed, flying, chain, tail elsewhere), Lookup display resolution. server.js hands it `resolveRouteWaypoints` at startup |
 | `live/` | Live tracking moved from server.js. `tracking.js`: position cache, trails (seed/cache), parked/airborne state and leg history, ADS-B/SWIM/STDDS position reading (`fetchLivePosition`), route resolution, frequencies, callsign derivation, NetJets route durations. `poller.js`: `runActiveFlightPoller` (the 15s pass). Both export `init(deps)`; server.js calls them where the code used to sit (poller after the NetJets leg-creation init), and state objects are shared by reference |
 | `parsers/` | Schedule parsers (ICS, CSV, VCS, NetJets CC text) and their time helpers, moved from server.js. Which file holds which parser: docs/schedule-logic.md "Where the parsers live" |
 | `tests/` | `npm test`: `helpers/load-server.js` loads server.js in test mode; one `*.test.js` per area. `parsers.test.js` compares every parser's output on made-up samples (`fixtures/parsers/`) with `golden.json`. Being split out of server.js step by step (done: tests, airports, parsers, NetJets, routes, live tracking; Schedaero only with Kyle's OK) |
-| `airports.js` | Airport database (coordinates, timezones, IATA↔ICAO from `data/`) and code helpers: `norm3Airport`, `aptKey`, `sameAirport` (when TUS=KTUS, SCE=KUNV, and why KCQF keeps its K). Moved from server.js; `tests/airports.test.js` |
-| `db.js` | SQLite init + schema migrations |
+| `lib/airports.js` | Airport database (coordinates, timezones, IATA↔ICAO from `data/`) and code helpers: `norm3Airport`, `aptKey`, `sameAirport` (when TUS=KTUS, SCE=KUNV, and why KCQF keeps its K). Moved from server.js; `tests/airports.test.js` |
+| `lib/db.js` | SQLite init + schema migrations |
 | `dispatch.db` | SQLite database |
-| `feed-leg-store.js` / `feed-cache.db` | TFMS/TFDM per-leg feed history, one SQLite row per leg, changed legs saved every 10s (separate DB file, git-ignored). See docs/live-tracking.md |
+| `lib/feed-leg-store.js` / `feed-cache.db` | TFMS/TFDM per-leg feed history, one SQLite row per leg, changed legs saved every 10s (separate DB file, git-ignored). See docs/live-tracking.md |
 | `/var/www/crew-calendar` (droplet only) | Crew Calendar at `/crew-calendar`: separate tool, not in this repo or DB; `server.js` only mounts it if the folder exists. See docs/backend-admin.md |
-| `demo-data.js` | Fake data for `/demo` route (read-only preview) |
+| `lib/demo-data.js` | Fake data for `/demo` route (read-only preview) |
 | `public/join.html` | New pilot onboarding form |
 | `public/frat-autofill.user.js` | Tampermonkey userscript — autofills Kyle's PRISM SMS flight risk assessments |
-| `swim.js` / `stdds.js` / `tfms.js` / `tfdm.js` | FAA SWIM feed consumers (SFDPS en-route, STDDS surface/terminal, TFMS flow/route/airport-config, TFDM per-flight runway/phase/delay) — see "FAA SWIM integration" below |
-| `vnas.js` | VATSIM vNAS facility/frequency lookup (real ATC sector → frequency, for the live map's FREQ toggle) — unrelated data source from the FAA SWIM feeds above, see "Real ATC frequency" under "FAA SWIM integration" |
+| `lib/swim.js` / `stdds.js` / `tfms.js` / `tfdm.js` (+ `feed-queue.js`) | FAA SWIM feed consumers (SFDPS en-route, STDDS surface/terminal, TFMS flow/route/airport-config, TFDM per-flight runway/phase/delay) — see "FAA SWIM integration" below |
+| `lib/vnas.js` | VATSIM vNAS facility/frequency lookup (real ATC sector → frequency, for the live map's FREQ toggle) — unrelated data source from the FAA SWIM feeds above, see "Real ATC frequency" under "FAA SWIM integration" |
 | `scripts/update-nasr-airports.js` | **Run each FAA 28-day NASR cycle** (next: 2026-11-26): downloads the current cycle's airports (`data/nasr/airports.json`, every US airport's FAA/ICAO IDs, coordinates, timezone) and fixes/navaids/SIDs/STARs/airways (via `build-navdata.js`), with checks that restore the previous files on anything suspicious. Then `node scripts/build-airports.js`, commit, deploy with restart. No tokens/Claude needed. `--dry-run`, `--airports-only`, `--force` |
-| `navdata.js` / `scripts/build-navdata.js` | FAA NASR data resolution (fixes/navaids/SID/STAR/airways) for the live-map route display, and the script that builds `data/nasr/*.json` from raw NASR CSVs |
+| `lib/navdata.js` / `scripts/build-navdata.js` | FAA NASR data resolution (fixes/navaids/SID/STAR/airways) for the live-map route display, and the script that builds `data/nasr/*.json` from raw NASR CSVs |
 
 ## Database schema
 

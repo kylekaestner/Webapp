@@ -1,6 +1,6 @@
 // Time helpers shared by the schedule parsers and server.js: ICS date strings, local airport time to UTC, reserve windows to the base clock.
 // Moved out of server.js unchanged (2026-12-06); tests/parsers.test.js pins the output.
-const { _aptTimezone } = require('../airports');
+const { _aptTimezone } = require('../lib/airports');
 
 function formatICSDatetime(s) {
     if (/^\d{8}T\d{6}Z$/.test(s)) {

@@ -2,7 +2,7 @@
 // back-and-forth line (Mack's EJA22 into MIA, 12/6). See docs/live-tracking.md.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { addTrailPoint } = require('../stdds');
+const { addTrailPoint } = require('../lib/stdds');
 
 test('a second radar source a little behind the first is not mixed into the trail', () => {
     const e = {};
