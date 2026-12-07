@@ -3,6 +3,7 @@
 const path = require('path');
 const fs = require('fs');
 const { cachePath } = require('../lib/paths');
+const { mergeTrails } = require('../lib/trail');
 
 module.exports.init = function init(deps) {
 const {
@@ -880,7 +881,8 @@ async function _fetchLivePositionRaw(callsign, expectedOrigin, expectedDest, arr
     if (stddsHit && !stddsStale) {
         // Keep the trail continuous across that handoff — without this, a plane landing would
         // visually reset to an empty trail right at touchdown, the one moment that matters most.
-        if (swimHit?.trail?.length) stddsHit.trail = [...swimHit.trail, ...stddsHit.trail];
+        // Point by point: terminal/surface radar where it has a point, ERAM elsewhere (lib/trail.js).
+        if (swimHit?.trail?.length) stddsHit.trail = mergeTrails(stddsHit.trail, swimHit.trail);
         stddsHit.hadTrail = stddsHit.hadTrail || !!swimHit?.hadTrail;
         // Route/SID/STAR is SFDPS-specific (filed flight-plan data) — STDDS has no equivalent,
         // so carry it forward whenever SFDPS has it, regardless of which source answers position.
@@ -912,6 +914,8 @@ async function _fetchLivePositionRaw(callsign, expectedOrigin, expectedDest, arr
         return withTfdmInfo(withEverAirborne(applyCallsignGroundState(stddsHit, callsign, 'stdds'), callsign), callsign, expectedOrigin);
     }
     if (swimHit?.found) {
+        // STDDS went stale (climbing out of the terminal area): keep its taxi and departure in the trail.
+        if (stddsHit?.trail?.length) swimHit.trail = mergeTrails(stddsHit.trail, swimHit.trail);
         resolveRouteWaypoints(swimHit.routeParsed, callsign);
         if (!matchesExpectedOrigin(swimHit, expectedOrigin)) return { found: false };
         return withTfdmInfo(withEverAirborne(applyCallsignGroundState(swimHit, callsign, 'swim'), callsign), callsign, expectedOrigin);

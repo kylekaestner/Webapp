@@ -249,6 +249,12 @@ The app decides "departure due", so it reports it: `_reportStuckDue()` sends one
 
 **Airline codes vs FAA codes**: a schedule can use an airline (IATA) code the feeds don't: SCE is the feeds' KUNV/UNV. Every origin compare goes through `sameAirport()` (airports.js): K stripped, `norm3Airport()`, or `aptKey()` (IATA → ICAO via `_iataToIcaoApt`, then `norm3Airport()`). It only adds matches. Per-leg history is keyed by `aptKey()`. Stored codes are never changed: the schedule feed would write them back.
 
-### STDDS trail: one radar source at a time
+### Trails: one leg, one radar at a time
 
-Near a big airport several STDDS sources report the same aircraft (terminal radar from more than one facility or sensor, surface radar), each a second or more behind the other. `stdds.js addTrailPoint()` keeps the trail on one source+facility (`source:airport`, switching after 20 s quiet), keeps points 4 s apart, and since two sensors can share one label, handles a sharp reversal (>120° within 15 s): the late point is whichever is nearer where the line came from, and it is dropped. Mixing them drew a back-and-forth comb (EJA22 into MIA, EJA23, 12/6). `tests/trail.test.js`.
+**Which source answers** (, live/tracking.js): SWIM first, ADS-B only as the backup. STDDS (STARS terminal radar, ASDE-X surface) when it has a fresh fix, since it is the more precise near an airport; SFDPS (ERAM en-route) once STDDS is 30 s behind it or gone; ADS-B only when SWIM has no live position (out over water, feeds down).
+
+**One trail per leg.** SFDPS keeps a trail per GUFI: a position under a new GUFI starts a new trail (, saved in ). STDDS has no GUFI on most reports, so it starts a new trail when the aircraft was last seen on the surface and then went quiet 20+ min (parked). An ADS-B head added in front of a SWIM trail () is only the unbroken run into it, : a 15+ min gap is the aircraft parked between legs. EJA22's trail had run on from the BOS leg before (12/6).
+
+**One radar at a time** (). Several radars report one aircraft, each a second or more behind the others: ERAM centers either side of a boundary, terminal radar from more than one facility or sensor, surface radar. The trail follows one (, , ), switching after it has been quiet 20 s, keeps points 4 s apart, and drops a sharp reversal within 15 s (two sensors under one label): the point nearer where the line came from is the late one. SFDPS points use the radar's  when the message has it (the  log line at startup says which fields arrive).
+
+**ERAM and STDDS together** (): near an airport both track the aircraft at the same moments, so sorting the two lists together alternated between radars. Terminal/surface points win, and an ERAM point stays only where STDDS has none within 30 s. Done whichever source answers position, so a departure keeps its taxi-out after STDDS goes stale. Before this, the zigzag was a comb of 524 reversals in 1,680 points (EJA22 into MIA). .

@@ -349,7 +349,8 @@ app.get('/api/live-position', async (req, res) => {
                 await (_trailSeedPromise[adsbHit.hex] || Promise.resolve());
                 const fullAdsbTrail = _posTrail[adsbHit.hex] || [];
                 const cutoffMs = data.trail.length ? data.trail[0][2] : Date.now();
-                const headFromAdsb = fullAdsbTrail.filter(pt => pt[2] < cutoffMs);
+                // Only the unbroken run into this leg: ADS-B history also holds the aircraft's earlier legs.
+                const headFromAdsb = require('../lib/trail').legHead(fullAdsbTrail, cutoffMs);
                 if (headFromAdsb.length) data.trail = [...headFromAdsb, ...data.trail];
             }
         } catch (_) {} // best-effort -- the SWIM/STDDS-sourced response is still valid without this
