@@ -25,3 +25,6 @@ scratch/
 *.db-shm
 .tfdm_legs_cache.json.bak
 .tfms_legtimes_cache.json.bak
+
+# Server caches (lib/paths.js), rebuilt automatically
+cache/

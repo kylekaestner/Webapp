@@ -2,7 +2,7 @@
 // in the spot this code used to sit, and hands over what it uses. State objects are shared by reference.
 const path = require('path');
 const fs = require('fs');
-const ROOT = path.join(__dirname, '..');
+const { cachePath } = require('../lib/paths');
 
 module.exports.init = function init(deps) {
 const {
@@ -34,7 +34,7 @@ const _trailSeedPromise = {}; // hex → in-flight seed Promise (so API endpoint
 const TRAIL_RESEED_MS = 90 * 1000; // re-fetch adsb.lol trace every 90 s (CDN updates ~1–2 min)
 
 // Trail persistence — survives server restarts so the full flight path accumulates
-const TRAIL_CACHE_FILE = path.join(ROOT, '.trail_cache.json');
+const TRAIL_CACHE_FILE = cachePath('trails.json', '.trail_cache.json');
 
 function loadTrailCache() {
     try {
@@ -173,7 +173,7 @@ const _parkedCallsigns = new Set(); // suppress background polling after flight 
 const _parkedAt = {}; // callsign -> ms when marked parked; entries expire so a recurring flight number isn't blocked forever
 const _parkedOrigin = {}; // callsign -> origin airport of the leg that parked, so a new leg of the same flight number can recover
 const PARKED_TTL_MS = 6 * 60 * 60 * 1000;
-const PARKED_CACHE_PATH = path.join(ROOT, '.parked_cache.json');
+const PARKED_CACHE_PATH = cachePath('parked.json', '.parked_cache.json');
 try {
     const saved = JSON.parse(fs.readFileSync(PARKED_CACHE_PATH, 'utf8'));
     for (const [cs, ts] of Object.entries(saved)) {
@@ -338,7 +338,7 @@ const _earlyLandings = {}; // date (YYYY-MM-DD) → Set<callsign> — flights th
 const _everAirborneCallsigns = new Set();
 // Airborne evidence is saved to disk, like parked flags: a restart otherwise erases the only record that a flight
 // flew, and its status falls back to "due" even though it landed hours ago.
-const AIRBORNE_CACHE_PATH = path.join(ROOT, '.airborne_cache.json');
+const AIRBORNE_CACHE_PATH = cachePath('airborne.json', '.airborne_cache.json');
 const AIRBORNE_TTL_MS = 12 * 60 * 60 * 1000;
 const _everAirborneAt = {};
 try {
@@ -1054,7 +1054,7 @@ const POLLER_LOOKBACK_MS = 8 * 60 * 60 * 1000; // both feeds: how long after dep
 // compound guesses on guesses), so a later leg on the same city pair gets a genuine duration
 // instead of the same-instant placeholder sitting there indefinitely. Persisted to disk, same
 // debounced-write pattern as the other caches in this file.
-const ROUTE_DURATIONS_PATH = path.join(ROOT, '.netjets_route_durations_v2.json');
+const ROUTE_DURATIONS_PATH = cachePath('netjets-route-durations.json', '.netjets_route_durations_v2.json');
 const _routeDurations = {}; // "origin>dest" -> { count, totalMinutes }
 try {
     Object.assign(_routeDurations, JSON.parse(fs.readFileSync(ROUTE_DURATIONS_PATH, 'utf8')));
