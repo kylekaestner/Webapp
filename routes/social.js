@@ -119,6 +119,9 @@ app.delete('/api/friends/:key', (req, res) => {
             [myKey, otherKey, otherKey, myKey],
             function(err) {
                 if (err) return res.status(500).json({ error: err.message });
+                // Hiding a non-friend changes nothing (nobody sees one), so an unfriend clears both sides' hides
+                // of each other; otherwise they'd sit there as leftovers (Brett and Sam/Drew, 2026-12-07).
+                _unhideFromEachOther(db, myKey, otherKey);
                 res.json({ success: true, removed: this.changes > 0 });
             }
         );

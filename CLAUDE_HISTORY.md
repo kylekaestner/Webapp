@@ -550,3 +550,5 @@ After the United deploy, saving the CCS+ login on prod failed with "The operatio
 The same night, Brett saw TRAINING running past the day cell on his phone: grid cells are about 50px wide there, and an 8-letter pill beside a two-digit day overflowed. Phones now get short pills (TRN, HARD, SOFT, TOUR, CALL).
 
 Brett's description still read Sun Country Airlines after he switched: changing airline now moves the description along when it is still the old airline's name (routes/pilots.js AIRLINE_NAMES); his was set by hand on prod.
+
+Leftover hides (same night): the admin Friends tab showed Sandy hiding Logan, Drew, Adam and Sam, people a view-only account friended only with Kyle never sees. Brett hid the same four and Sam and Drew hid Brett; Kyle then removed those four friendships, which made all of them leftovers. The card now lists only hidden friends, and removing a friendship clears both sides' hides of each other (it already did on friending). The existing leftovers were cleared on prod.
