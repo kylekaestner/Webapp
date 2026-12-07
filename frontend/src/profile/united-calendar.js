@@ -14,6 +14,9 @@
         const _calLinkOrig = {}; // prefix -> { airline, url } as loaded
         let _unitedCalFor = null;
 
+        // The link box: #<prefix>-ics-url in the forms, #ics-sync-url in the Sync window.
+        const _calUrlInput = prefix => document.getElementById(prefix === 'ics-sync' ? 'ics-sync-url' : `${prefix}-ics-url`);
+
         function _unitedCreds(url) {
             try {
                 const u = new URL(url);
@@ -24,13 +27,14 @@
 
         // Shows the United sign-in row instead of the link box when United is picked.
         function _applyUnitedMode(prefix) {
+            if (prefix === 'ics-sync') return _icsSyncUnitedStatus(); // the Sync window, schedule/sync.js
             const isUnited = document.getElementById(`${prefix}-airline-sel`).value === 'UAL';
-            document.getElementById(`${prefix}-ics-url`).classList.toggle('hidden', isUnited);
+            _calUrlInput(prefix).classList.toggle('hidden', isUnited);
             document.getElementById(`${prefix}-united-row`).classList.toggle('hidden', !isUnited);
             if (!isUnited) return;
             document.getElementById(`${prefix}-ics-label`).textContent = 'United CCS+ calendar';
             document.getElementById(`${prefix}-ics-hint`).textContent = 'Uses your United ID and the calendar password from CCS+ Calendar Sharing.';
-            const c = _unitedCreds(document.getElementById(`${prefix}-ics-url`).value);
+            const c = _unitedCreds(_calUrlInput(prefix).value);
             document.getElementById(`${prefix}-united-status`).textContent = c ? `Signed in as ${c.id}` : 'Not set up yet';
             document.querySelector(`#${prefix}-united-row button`).textContent = c ? 'Change' : 'Set up';
         }
@@ -38,7 +42,7 @@
         // The form loaded this pilot: remember their airline, and their link once it arrives.
         function _calLinkLoaded(prefix, airline, url) {
             _calLinkOrig[prefix] = { airline, url: url || '' };
-            if (document.getElementById(`${prefix}-airline-sel`).value === airline) document.getElementById(`${prefix}-ics-url`).value = url || '';
+            if (document.getElementById(`${prefix}-airline-sel`).value === airline) _calUrlInput(prefix).value = url || '';
             _applyUnitedMode(prefix);
         }
 
@@ -46,13 +50,13 @@
         function _calLinkAirlineChanged(prefix) {
             const val = document.getElementById(`${prefix}-airline-sel`).value;
             const orig = _calLinkOrig[prefix] || { airline: '', url: '' };
-            document.getElementById(`${prefix}-ics-url`).value = val === orig.airline ? orig.url : '';
+            _calUrlInput(prefix).value = val === orig.airline ? orig.url : '';
             _applyUnitedMode(prefix);
         }
 
         function openUnitedCalModal(prefix) {
             _unitedCalFor = prefix;
-            const c = _unitedCreds(document.getElementById(`${prefix}-ics-url`).value);
+            const c = _unitedCreds(_calUrlInput(prefix).value);
             document.getElementById('united-cal-id').value = c?.id || '';
             const pass = document.getElementById('united-cal-pass');
             pass.value = c?.pass || '';
@@ -75,9 +79,10 @@
             if (!/^[A-Z0-9]{3,12}$/.test(id)) return fail('Enter your United ID, like U123456.');
             if (!pass) return fail('Enter the calendar password you set in CCS+.');
             if (!_unitedCalFor) return closeUnitedCalModal();
-            document.getElementById(`${_unitedCalFor}-ics-url`).value =
+            _calUrlInput(_unitedCalFor).value =
                 `https://${encodeURIComponent(id)}:${encodeURIComponent(pass)}@${UNITED_CAL_HOST}${UNITED_CAL_PATH}`;
-            _applyUnitedMode(_unitedCalFor);
+            const prefix = _unitedCalFor;
+            _applyUnitedMode(prefix);
             closeUnitedCalModal();
-            showToast('Saved. Press Save to download the schedule');
+            showToast(prefix === 'ics-sync' ? 'Saved. Press Sync to download the schedule' : 'Saved. Press Save to download the schedule');
         }

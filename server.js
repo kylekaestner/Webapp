@@ -675,17 +675,28 @@ async function syncPilotICS(pilotKey, urlOverride = null) {
         const u = new URL(fetchUrl);
         if (u.username || u.password) {
             headers.Authorization = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
+            // United's Akamai front stalls Node's default user agent from the droplet until the request times
+            // out (curl and browsers answer in 0.3s; a made-up "CrewSync" agent gets 403), so send a browser's.
+            headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+            headers.Accept = 'text/calendar,*/*';
             u.username = ''; u.password = '';
             fetchUrl = u.toString();
         }
     } catch (_) {}
 
-    const resp = await fetch(fetchUrl, { headers, signal: AbortSignal.timeout(15000) });
-    // The airline refusing the login is a bad ID/password, not our own auth failing: say so, and don't pass
-    // their 401 on as ours.
-    if (resp.status === 401 || resp.status === 403) throw Object.assign(new Error('The calendar login was refused: check the ID and calendar password'), { status: 400 });
-    if (!resp.ok) throw Object.assign(new Error(`ICS fetch returned ${resp.status}`), { status: resp.status });
-    const icsText = await resp.text();
+    const limitMs = 15000; // covers the body too
+    let resp, icsText;
+    try {
+        resp = await fetch(fetchUrl, { headers, signal: AbortSignal.timeout(limitMs) });
+        // The airline refusing the login is a bad ID/password, not our own auth failing: say so, and don't pass
+        // their 401 on as ours.
+        if (resp.status === 401 || resp.status === 403) throw Object.assign(new Error('The calendar login was refused: check the ID and calendar password'), { status: 400 });
+        if (!resp.ok) throw Object.assign(new Error(`ICS fetch returned ${resp.status}`), { status: resp.status });
+        icsText = await resp.text();
+    } catch (e) {
+        if (e.name === 'TimeoutError' || e.name === 'AbortError') throw Object.assign(new Error(`The airline's calendar server didn't answer within ${limitMs / 1000} seconds. Try again in a few minutes.`), { status: 504 });
+        throw e;
+    }
 
     const pilot = await new Promise((resolve, reject) => {
         db.get('SELECT id, parser_type, airline_code, base, home_airport FROM pilots WHERE pilot_key = ?', [pilotKey], (err, row) => {

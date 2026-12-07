@@ -162,11 +162,21 @@
             document.getElementById('ics-sync-modal-title').textContent = `Sync ${name}'s Schedule`;
             document.getElementById('ics-sync-url').value = '';
             document.getElementById('ics-sync-error').classList.add('hidden');
+            // United pilots see "Signed in as <ID>" (the saved link carries their CCS+ password), not the link.
+            const isUnited = pilotsCache[pilotKey]?.parser_type === 'ics_united';
+            document.getElementById('ics-sync-url-box').classList.toggle('hidden', isUnited);
+            document.getElementById('ics-sync-united').classList.toggle('hidden', !isUnited);
+            _icsSyncUnitedStatus();
             fetch(`${API_BASE}/pilots/${pilotKey}/ics-url${myToken ? `?token=${myToken}` : ''}`)
                 .then(r => r.ok ? r.json() : null)
-                .then(d => { if (d?.url) document.getElementById('ics-sync-url').value = d.url; })
+                .then(d => { if (d?.url) document.getElementById('ics-sync-url').value = d.url; _icsSyncUnitedStatus(); })
                 .catch(() => {});
             modal.classList.remove('hidden');
+        }
+
+        function _icsSyncUnitedStatus() {
+            const c = _unitedCreds(document.getElementById('ics-sync-url').value);
+            document.getElementById('ics-sync-united-status').textContent = c ? `Signed in as ${c.id}` : 'Not set up yet: tap Change';
         }
 
         function closeGenericICSModal() {
@@ -179,7 +189,7 @@
             const url      = document.getElementById('ics-sync-url').value.trim();
             const btn      = document.getElementById('ics-sync-btn');
             const errEl    = document.getElementById('ics-sync-error');
-            if (!url) { errEl.textContent = 'URL required'; errEl.classList.remove('hidden'); return; }
+            if (!url) { errEl.textContent = document.getElementById('ics-sync-url-box').classList.contains('hidden') ? 'Set up your United calendar first' : 'URL required'; errEl.classList.remove('hidden'); return; }
             errEl.classList.add('hidden');
             btn.textContent = 'Syncing…';
             btn.disabled = true;
