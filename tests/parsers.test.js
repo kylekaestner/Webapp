@@ -24,6 +24,7 @@ function outputs() {
         delta, deltaAtBase,
         american: P.parseAmericanICS(read('american.ics')),
         southwest: P.parseSouthwestICS(read('southwest.ics')),
+        united: P.parseUnitedCCSICS(read('united-ccs.ics')),
         ecrewSCX: P.parseECrewICS(read('ecrew.ics'), 'SCX', P.ECREW_IATA_ALIASES.SCX),
         ecrewNoCode: P.parseECrewICS(read('ecrew.ics')),
         csv: P.parseCSV(gcsv, 'RPA'),

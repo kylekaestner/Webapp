@@ -41,13 +41,13 @@
             document.getElementById('my-info-home').value = pilot?.home_airport || '';
             const asel = _airlineSelectValue(pilot?.airline_code || '', pilot?.parser_type || '');
             document.getElementById('my-info-airline-sel').value = asel;
+            _calLinkOrig['my-info'] = { airline: asel, url: '' };
             _onMyInfoAirlineChange();
-            document.getElementById('my-info-ics-url').value = '';
             const aopt = AIRLINE_OPTIONS.find(o => o.icao === asel);
             if (aopt?.needsIcs) {
                 fetch(`${API_BASE}/pilots/${_mi()}/ics-url${myToken ? `?token=${myToken}` : ''}`)
                     .then(r => r.ok ? r.json() : null)
-                    .then(d => { if (d?.url) document.getElementById('my-info-ics-url').value = d.url; })
+                    .then(d => { if (d?.url) _calLinkLoaded('my-info', asel, d.url); })
                     .catch(() => {});
             }
             if (asel === 'EJA') {
@@ -545,6 +545,7 @@
             document.getElementById('my-info-ics-hint').textContent  = opt?.icsHint
                 || "Paste the private subscription link from your airline's scheduling app.";
             document.getElementById('my-info-netjets-section').classList.toggle('hidden', val !== 'EJA');
+            _calLinkAirlineChanged('my-info');
         }
 
         function closeEditMyInfoModal() {

@@ -165,6 +165,7 @@
                         <option value="vcs_skywest">SkyWest Airlines</option>
                         <option value="ics_southwest">Southwest Airlines</option>
                         <option value="ics_scx">Sun Country Airlines</option>
+                        <option value="ics_united">United Airlines</option>
                         <option value="other">Other / Not Listed</option>
                     </select>
                     <p id="parser-other-note" style="display:none;margin-top:8px;font-size:11px;color:#52525b;line-height:1.5;">Upload your schedule in the next step — we'll identify your format automatically and set up your account.</p>
@@ -217,6 +218,19 @@
                     <div class="flex-1 h-px bg-zinc-800"></div>
                     <span class="text-[11px] text-zinc-700 font-bold uppercase tracking-widest">or</span>
                     <div class="flex-1 h-px bg-zinc-800"></div>
+                </div>
+
+                <div id="sched-united-section" style="display:none">
+                    <ol style="font-size:12px;color:#a1a1aa;line-height:1.6;margin:0 0 12px;padding-left:18px;">
+                        <li>In CCS+, open Calendar.</li>
+                        <li>Tap the ⋯ menu at the top right, then Calendar Sharing.</li>
+                        <li>Set a Calendar Password (15 characters). It's only for calendar sharing, not your United login.</li>
+                        <li>Enter your United ID and that password here.</li>
+                    </ol>
+                    <label class="field-label" for="unitedId">United ID</label>
+                    <input class="field-input" type="text" id="unitedId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="U123456">
+                    <label class="field-label" for="unitedPass" style="margin-top:12px">Calendar password</label>
+                    <input class="field-input" type="password" id="unitedPass" autocomplete="off" spellcheck="false" placeholder="15 characters">
                 </div>
 
                 <div id="sched-ics-section">
@@ -298,6 +312,8 @@
             'ics_scx':          { airline: 'Sun Country Airlines', code: 'SCX', method: 'ics', appName: 'eCrew',
                                    icsLabel: 'eCrew ICS URL',
                                    icsHint: 'The calendar subscription link from eCrew.' },
+            // United: CCS+ calendar sharing has one fixed address behind a login (United ID + calendar password).
+            'ics_united':       { airline: 'United Airlines',      code: 'UAL', method: 'united' },
             'vcs_skywest':      { airline: 'SkyWest Airlines',     code: 'SKW', method: 'file',
                                    fileLabel: 'Schedule File', fileAccept: '.vcs',
                                    fileHint: 'SkedPlus+ VCS export.' },
@@ -351,6 +367,7 @@
             document.getElementById('sched-netjets-section').style.display = (method === 'netjets') ? 'block' : 'none';
             fileSection.style.display = (method === 'file' || method === 'both') ? 'block' : 'none';
             icsSection.style.display  = (method === 'ics'  || method === 'both') ? 'block' : 'none';
+            document.getElementById('sched-united-section').style.display = (method === 'united') ? 'block' : 'none';
             divider.style.display     = (method === 'both') ? 'flex' : 'none';
 
             document.getElementById('sched-file-label').textContent = info?.fileLabel || 'Schedule File';
@@ -491,7 +508,12 @@
                     // protocol as https, just a different scheme name for "subscribe to this
                     // calendar." The server already normalizes this in syncPilotICS(), but do
                     // it here too so the request is explicit rather than relying on that alone.
-                    const icsUrl = isNj ? '' : document.getElementById('icsUrl').value.trim().replace(/^webcal:\/\//i, 'https://');
+                    let icsUrl = isNj ? '' : document.getElementById('icsUrl').value.trim().replace(/^webcal:\/\//i, 'https://');
+                    // United: the CCS+ address with the ID and calendar password; the server sends them as the login.
+                    if (document.getElementById('parserType').value === 'ics_united') {
+                        const uid = document.getElementById('unitedId').value.trim().toUpperCase(), upw = document.getElementById('unitedPass').value.trim();
+                        icsUrl = uid && upw ? `https://${encodeURIComponent(uid)}:${encodeURIComponent(upw)}@ccsplus.ual.com/calendarsyncapi/api/Calendar/GetCalendar` : '';
+                    }
                     if (file) {
                         btn.textContent = 'Uploading…';
                         const fd = new FormData();

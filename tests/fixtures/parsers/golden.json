@@ -513,6 +513,26 @@
    "Trip \"ZZ2Z\" has an unrecognized DTSTART format."
   ]
  },
+ "united": {
+  "events": [
+   {
+    "type": "training",
+    "departureTime": "2027-01-10T00:00:00"
+   },
+   {
+    "type": "training",
+    "departureTime": "2027-01-11T00:00:00"
+   },
+   {
+    "type": "training",
+    "departureTime": "2027-01-12T00:00:00"
+   }
+  ],
+  "warnings": [
+   "Unrecognized United absence code \"XYZ\" (XYZ - MADE UP CODE): skipped, shown as off.",
+   "Unrecognized United event \"1234\" (MADE UP TRIP) starting 20270203: not built yet, send it to Kyle."
+  ]
+ },
  "ecrewSCX": [
   {
    "type": "flight",

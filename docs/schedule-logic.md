@@ -114,7 +114,7 @@ When a pilot arrives at their home city (distinct from their airline base): look
 
 | File | Parsers | `parser_type` |
 |---|---|---|
-| `parsers/ics.js` | `parseICS` (generic), `parseRosterBusterICS`, `parseDeltaMiCrewICS`, `parseAmericanICS`, `parseSouthwestICS`, `parseECrewICS` + `ECREW_IATA_ALIASES` | `ics`, `ics_rosterbuster`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `ics_ecrew` (Atlas), `ics_scx` (Sun Country) |
+| `parsers/ics.js` | `parseICS` (generic), `parseRosterBusterICS`, `parseDeltaMiCrewICS`, `parseAmericanICS`, `parseSouthwestICS`, `parseECrewICS` + `ECREW_IATA_ALIASES`, `parseUnitedCCSICS` | `ics`, `ics_rosterbuster`, `ics_delta_micrew`, `ics_american`, `ics_southwest`, `ics_ecrew` (Atlas), `ics_scx` (Sun Country), `ics_united` |
 | `parsers/csv.js` | `parseCSV` (Republic) | `csv_republic` |
 | `parsers/vcs.js` | `parseVCS_skywest` | `vcs_skywest` |
 | `parsers/cc.js` | `parseCcScheduleText` (NetJets CC month, pasted or OCR'd) | `manual_netjets` |
@@ -169,7 +169,17 @@ Because a single leg can cross zones, the parser converts each endpoint to real 
 
 **Two skip cases**: `RPRT ...` (same-airport report marker, filtered by its leading token not being purely numeric — real flight numbers are bare digits) and a blank-time equipment-swap artifact row (skipped automatically since the leg regex requires real `HH:MM` digits; a second, real row for the same flight number follows and parses fine). **Deadhead detection NOT built** — a trailing `D`/`P`/`M`/`A` letter on the duty-day summary line is attached to the whole day, not one leg, so it's ambiguous; don't guess. `GDO` ("Guaranteed Day Off") is its own single-day VEVENT with no legs, skipped entirely. `blockMinutes = Math.round((arrUTC-depUTC)/60000)` using the already-computed UTC instants. Dispatches via `icao: 'SWA'`. History: `CLAUDE_HISTORY.md § Southwest Airlines "CrewHub BYO" parser`.
 
-### Parser warnings (American + Southwest only, so far)
+### United Airlines "CCS+" ICS parser (`parseUnitedCCSICS`, parsers/ics.js) — `parser_type: 'ics_united'`
+
+**Connecting**: there is no link to paste. In CCS+ the pilot opens Calendar → ⋯ (top right) → Calendar Sharing and sets a 15-character Calendar Password (only for sharing, not their United login). The feed is always `https://ccsplus.ual.com/calendarsyncapi/api/Calendar/GetCalendar` behind HTTP Basic: United ID (`U123456`) as user, that password as password. The forms (My Info, admin Edit User: "Set up" opens `#united-cal-modal`, frontend/src/profile/united-calendar.js; the join page: two fields in `#sched-united-section`) store it as the pilot's calendar link in the form `https://ID:PASSWORD@ccsplus.ual.com/...`, and `syncPilotICS()` turns credentials in any link into an `Authorization: Basic` header (fetch refuses them in the URL). A refused login (401/403) comes back as "The calendar login was refused: check the ID and calendar password" (status 400, not passed on as our own 401). The stored link is a credential, readable only by admin and the pilot (`GET /api/pilots/:key/ics-url`).
+
+**Format** (one real feed, a new-hire in training, 2026-12-07): only absence events, one `VEVENT` per code over a date range, `DTSTART;TZID=<base tz>:...T000100` to `DTEND;TZID=...:...T235959` (inclusive), `LOCATION` = base, `SUMMARY` = code, `DESCRIPTION` = "CODE - text", `UID` = `<employee id>-<start>-<end>-...-CalendarAbsences::<n>-<text>`. Codes: `TRP` ("TRN PAID") → one `training` segment per day; `NHBT` (new-hire days between training) and `RTLV` (return from leave) → skipped, days default to off. **Not seen yet, so not built: trips.** Any event that isn't a `CalendarAbsences` one, and any unknown absence code, is skipped with a parser warning (admin panel), so the first real trip shows up there; build trip parsing from that event, don't guess. The UID carries the employee ID: never commit a real feed (the fixture uses `U000000`).
+
+### Changing airline
+
+A pilot changes airline in My Info (or admin in Edit User); past flights stay, since a sync only removes future events missing from the new feed. When the airline changes, the calendar-link field empties (and comes back if the original airline is picked again), and `PUT /api/pilots/:key` deletes the stored `<key>_ics_url` and the old parser's warnings whenever `parser_type` changes, so the auto-sync never fetches the old airline's link through the new parser. The form then saves the new link. Role/description is cosmetic and only admin can edit it.
+
+### Parser warnings (American, Southwest and United, so far)
 
 `parseAmericanICS`/`parseSouthwestICS` return `{ events, warnings }` instead of a bare array — `warnings` is a list of plain-English strings for anything skipped because it didn't match a known shape. Every other parser still returns a bare array; this is deliberately scoped to just these two, not a system-wide refactor (extending it to Delta/RosterBuster/eCrew would be reasonable, not done).
 

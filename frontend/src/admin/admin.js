@@ -490,6 +490,8 @@ async function openAdminPanel(tab = 'users') {
             // NetJets has no schedule feed, so no upload or sync (needsIcs: false; see
             // updateUploadSyncButtons(), isSyncPilot only matches 'schedaero'/'ics*'). Legs come from
             // the saved tail, tour days from the rotation. Public on /join, labelled Beta.
+            // United: CCS+ calendar sharing, United ID + calendar password (profile/united-calendar.js), no link to paste.
+            { icao: 'UAL',   dbCode: 'UAL', parser: 'ics_united',  needsIcs: true },
             { icao: 'EJA',   dbCode: 'EJA', parser: 'manual_netjets', needsIcs: false },
             { icao: 'OTHER', dbCode: '',    parser: 'other', needsIcs: false },
         ];
@@ -513,6 +515,7 @@ async function openAdminPanel(tab = 'users') {
             // so this never clobbers an existing pilot's own wording.
             const roleEl = document.getElementById('edit-user-role');
             if (val === 'EJA' && roleEl && !roleEl.value.trim()) roleEl.value = 'NetJets · Home-based';
+            _calLinkAirlineChanged('edit-user');
         }
 
         function _airlineSelectValue(airlineCode, parserType) {
@@ -706,13 +709,13 @@ async function openAdminPanel(tab = 'users') {
                     const asel = _airlineSelectValue(u.airline_code || '', u.parser_type || '');
                     document.getElementById('edit-user-airline-sel').value = asel;
                     document.getElementById('edit-user-role').value = isViewer ? '' : (u.role || '');
+                    _calLinkOrig['edit-user'] = { airline: asel, url: '' };
                     _onAirlineChange();
-                    document.getElementById('edit-user-ics-url').value = '';
                     const aopt = AIRLINE_OPTIONS.find(o => o.icao === asel);
                     if (aopt?.needsIcs) {
                         fetch(`${API_BASE}/pilots/${u.pilot_key}/ics-url${myToken ? `?token=${myToken}` : ''}`)
                             .then(r => r.ok ? r.json() : null)
-                            .then(d => { if (d?.url) document.getElementById('edit-user-ics-url').value = d.url; })
+                            .then(d => { if (d?.url) _calLinkLoaded('edit-user', asel, d.url); })
                             .catch(() => {});
                     }
                     const netjetsSection = document.getElementById('edit-user-netjets-section');
@@ -735,6 +738,7 @@ async function openAdminPanel(tab = 'users') {
                 ['edit-user-first','edit-user-last','edit-user-base','edit-user-home','edit-user-role'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('edit-user-airline-sel').value = '';
                 document.getElementById('edit-user-ics-url').value = '';
+                _calLinkOrig['edit-user'] = { airline: '', url: '' };
                 document.getElementById('edit-user-ics-row').classList.add('hidden');
                 document.getElementById('edit-user-netjets-section').classList.add('hidden');
                 // A brand-new pilot has no prior base to protect -- nothing to date.

@@ -512,10 +512,21 @@ app.put('/api/pilots/:pilotKey', (req, res) => {
                    cleanText(role, 40), (parserType || 'other').trim(), cleanText(airlineCode, 8).toUpperCase(), pilotKey]
                 : [cleanText(name), newBase, cleanAirport(homeAirport),
                    (parserType || 'other').trim(), cleanText(airlineCode, 8).toUpperCase(), pilotKey];
-            db.run(sql, params, function(err) {
-                if (err) return res.status(500).json({ error: err.message });
-                if (this.changes === 0) return res.status(404).json({ error: 'Pilot not found' });
-                res.json({ success: true });
+            // Changing airline (Brett, Sun Country to United): the saved calendar link belongs to the old airline,
+            // and the auto-sync would keep fetching it through the new parser. Drop it with the old parser's
+            // warnings; the form saves the new airline's link right after this. Past flights stay (a sync only
+            // removes future ones missing from the feed).
+            const newParser = (parserType || 'other').trim();
+            db.get('SELECT parser_type FROM pilots WHERE pilot_key=?', [pilotKey], (e0, before) => {
+                db.run(sql, params, function(err) {
+                    if (err) return res.status(500).json({ error: err.message });
+                    if (this.changes === 0) return res.status(404).json({ error: 'Pilot not found' });
+                    const parserChanged = !!before && (before.parser_type || 'other') !== newParser;
+                    if (!parserChanged) return res.json({ success: true });
+                    db.run(`DELETE FROM settings WHERE key=?`, [`${pilotKey}_ics_url`], () => {
+                        db.run('UPDATE pilots SET parser_warnings=NULL WHERE pilot_key=?', [pilotKey], () => res.json({ success: true, parserChanged: true }));
+                    });
+                });
             });
         }
 

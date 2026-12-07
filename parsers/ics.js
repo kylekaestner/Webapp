@@ -842,4 +842,58 @@ const ECREW_IATA_ALIASES = {
     'GTI': { 'PAC': 'PAC', '5Y': 'GTI', 'PO': 'PAC' }, // Atlas: PAC stays PAC, 5Y→GTI, PO (Polar IATA)→PAC
 };
 
-module.exports = { parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, ECREW_IATA_ALIASES };
+// United Airlines CCS+ calendar sharing -- parser_type: 'ics_united'. The pilot sets a calendar password in
+// CCS+ (Calendar -> ... -> Calendar Sharing) and the server fetches
+// https://ccsplus.ual.com/calendarsyncapi/api/Calendar/GetCalendar with HTTP Basic (employee ID + that password).
+// Built from one real feed (2026-12-07) that held only absence events, one per code covering a date range:
+//   SUMMARY:TRP  DESCRIPTION:TRP - TRN PAID 3:07 HRS  LOCATION:SFO
+//   DTSTART;TZID=America/Los_Angeles:20261130T000100  DTEND;TZID=...:20261229T235959
+//   UID:<employee id>-20261130-20261229-TRP-TRP-CalendarAbsences::<n>-<description>
+// No trips were in it yet, so any event that isn't a CalendarAbsences one is reported as a warning (shown in the
+// admin panel) and skipped, until a real trip shows how they look. Don't guess the trip format.
+const UNITED_ABSENCE = {
+    TRP: 'training',   // "TRN PAID": training
+    NHBT: null,        // "NEWHIRE DAYS BTN TR": new-hire days between training, off
+    RTLV: null,        // "RETURN FROM LEAVE": off
+};
+function parseUnitedCCSICS(text) {
+    const events = [], warnings = [];
+    const unfolded = text.replace(/\r?\n[ \t]/g, '');
+    const blocks = unfolded.split(/BEGIN:VEVENT/gi).slice(1);
+    for (const b of blocks) {
+        const lines = b.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const getField = prefix => {
+            const up = prefix.toUpperCase();
+            const ln = lines.find(l => { const u = l.toUpperCase(); return u.startsWith(up + ':') || u.startsWith(up + ';'); });
+            if (!ln) return '';
+            const ci = ln.indexOf(':');
+            return ci >= 0 ? ln.slice(ci + 1).replace(/\\,/g, ',').replace(/\\n/g, '\n').trim() : '';
+        };
+        const uid = getField('UID'), summary = getField('SUMMARY').toUpperCase(), description = getField('DESCRIPTION');
+        const start = getField('DTSTART'), end = getField('DTEND');
+        if (!/-CalendarAbsences::/i.test(uid)) {
+            warnings.push(`Unrecognized United event "${summary || '?'}" (${description || 'no description'}) starting ${start.slice(0, 8)}: not built yet, send it to Kyle.`);
+            continue;
+        }
+        if (!/^\d{8}/.test(start) || !/^\d{8}/.test(end)) {
+            warnings.push(`United absence "${summary}" has an unrecognized date format.`);
+            continue;
+        }
+        if (!(summary in UNITED_ABSENCE)) {
+            warnings.push(`Unrecognized United absence code "${summary}" (${description}): skipped, shown as off.`);
+            continue;
+        }
+        const type = UNITED_ABSENCE[summary];
+        if (!type) continue;
+        // One segment per calendar day, like the other parsers' training/vacation days. DTEND is 23:59:59 on the
+        // last day, so the range is inclusive.
+        const day = new Date(Date.UTC(+start.slice(0, 4), +start.slice(4, 6) - 1, +start.slice(6, 8)));
+        const last = Date.UTC(+end.slice(0, 4), +end.slice(4, 6) - 1, +end.slice(6, 8));
+        for (let n = 0; day.getTime() <= last && n < 400; n++, day.setUTCDate(day.getUTCDate() + 1)) {
+            events.push({ type, departureTime: `${day.toISOString().slice(0, 10)}T00:00:00` });
+        }
+    }
+    return { events, warnings };
+}
+
+module.exports = { parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS, ECREW_IATA_ALIASES };

@@ -28,6 +28,7 @@
   "pwa/app-shell.js",
   "admin/admin.js",
   "profile/my-info-and-netjets-tour.js",
+  "profile/united-calendar.js",
   "pwa/notifications.js",
   "crew/intel.js",
   "wrapped/wrapped.js",

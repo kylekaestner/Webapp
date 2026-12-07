@@ -86,7 +86,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 // ===== Schedule parsers (parsers/) =====
 const {
-    parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, ECREW_IATA_ALIASES,
+    parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS, ECREW_IATA_ALIASES,
     parseCSV, normalizeTime, parseBlockToMinutes, parseVCS_skywest, parseCcScheduleText, autoDetectParser,
     formatICSDatetime, _tzFormatter, localTZToUTC, _reservesToBaseTime,
 } = require('./parsers');
@@ -538,6 +538,8 @@ async function _handlePilotUpload(req, res, db, pilotKey) {
                     ({ events, warnings } = parseAmericanICS(fileContent));
                 } else if (parserType === 'ics_southwest') {
                     ({ events, warnings } = parseSouthwestICS(fileContent));
+                } else if (parserType === 'ics_united') {
+                    ({ events, warnings } = parseUnitedCCSICS(fileContent));
                 } else {
                     events = parserType === 'ics_rosterbuster'
                         ? parseRosterBusterICS(fileContent)
@@ -664,9 +666,24 @@ async function syncPilotICS(pilotKey, urlOverride = null) {
     // https, just a different scheme name signaling "subscribe" to calendar apps. Node's
     // fetch doesn't know that scheme, so normalize it here (the one place all sync paths
     // funnel through: manual sync, auto-sync scheduler, and upload-triggered resync).
-    const fetchUrl = url.replace(/^webcal:\/\//i, 'https://');
+    let fetchUrl = url.replace(/^webcal:\/\//i, 'https://');
+    // A link that needs a login carries it as https://USER:PASSWORD@host/... (United CCS+: employee ID and
+    // the calendar-sync password, HTTP Basic). fetch() refuses a URL with credentials, so they become the
+    // Authorization header. The stored link is a credential either way (see GET /ics-url).
+    const headers = {};
+    try {
+        const u = new URL(fetchUrl);
+        if (u.username || u.password) {
+            headers.Authorization = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
+            u.username = ''; u.password = '';
+            fetchUrl = u.toString();
+        }
+    } catch (_) {}
 
-    const resp = await fetch(fetchUrl, { signal: AbortSignal.timeout(15000) });
+    const resp = await fetch(fetchUrl, { headers, signal: AbortSignal.timeout(15000) });
+    // The airline refusing the login is a bad ID/password, not our own auth failing: say so, and don't pass
+    // their 401 on as ours.
+    if (resp.status === 401 || resp.status === 403) throw Object.assign(new Error('The calendar login was refused: check the ID and calendar password'), { status: 400 });
     if (!resp.ok) throw Object.assign(new Error(`ICS fetch returned ${resp.status}`), { status: resp.status });
     const icsText = await resp.text();
 
@@ -684,6 +701,8 @@ async function syncPilotICS(pilotKey, urlOverride = null) {
         ({ events, warnings } = parseAmericanICS(icsText));
     } else if (resolvedParser === 'ics_southwest') {
         ({ events, warnings } = parseSouthwestICS(icsText));
+    } else if (resolvedParser === 'ics_united') {
+        ({ events, warnings } = parseUnitedCCSICS(icsText));
     } else {
         events = resolvedParser === 'ics_rosterbuster'
             ? parseRosterBusterICS(icsText)
@@ -1359,7 +1378,7 @@ if (!TEST) {
 if (TEST) module.exports = {
     app,
     norm3Airport, sameAirport, aptKey,
-    parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS,
+    parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS,
     parseCSV, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,
     normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES,
     unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
