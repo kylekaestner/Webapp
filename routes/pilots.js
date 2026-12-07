@@ -485,6 +485,15 @@ app.delete('/api/pilots/:pilotKey/segments/:id', (req, res) => {
     });
 });
 
+// The name the join page puts in a pilot's description (role) for each airline code. When a pilot changes
+// airline and the description is still the old airline's name, it follows to the new one (Brett, Sun Country
+// to United); a description someone wrote themselves stays.
+const AIRLINE_NAMES = {
+    RPA: 'Republic Airways', GJS: 'GoJet Airlines', DAL: 'Delta Air Lines', AAL: 'American Airlines',
+    SWA: 'Southwest Airlines', GTI: 'Atlas Air', SCX: 'Sun Country Airlines', UAL: 'United Airlines',
+    SKW: 'SkyWest Airlines', EJA: 'NetJets',
+};
+
 // Update pilot info (admin)
 // Admin can edit any pilot. A pilot can edit their own profile (base/home/airline/parser) --
 // this used to have NO auth check at all, meaning anyone who knew or guessed a pilot_key could
@@ -517,14 +526,18 @@ app.put('/api/pilots/:pilotKey', (req, res) => {
             // warnings; the form saves the new airline's link right after this. Past flights stay (a sync only
             // removes future ones missing from the feed).
             const newParser = (parserType || 'other').trim();
-            db.get('SELECT parser_type FROM pilots WHERE pilot_key=?', [pilotKey], (e0, before) => {
+            db.get('SELECT parser_type, airline_code, role FROM pilots WHERE pilot_key=?', [pilotKey], (e0, before) => {
                 db.run(sql, params, function(err) {
                     if (err) return res.status(500).json({ error: err.message });
                     if (this.changes === 0) return res.status(404).json({ error: 'Pilot not found' });
                     const parserChanged = !!before && (before.parser_type || 'other') !== newParser;
                     if (!parserChanged) return res.json({ success: true });
+                    const roleNow = isAdmin ? cleanText(role, 40) : before.role;
+                    const oldName = AIRLINE_NAMES[(before.airline_code || '').toUpperCase()];
+                    const newName = AIRLINE_NAMES[cleanText(airlineCode, 8).toUpperCase()];
+                    const roleSql = (oldName && newName && roleNow === oldName) ? ', role=?' : '';
                     db.run(`DELETE FROM settings WHERE key=?`, [`${pilotKey}_ics_url`], () => {
-                        db.run('UPDATE pilots SET parser_warnings=NULL WHERE pilot_key=?', [pilotKey], () => res.json({ success: true, parserChanged: true }));
+                        db.run(`UPDATE pilots SET parser_warnings=NULL${roleSql} WHERE pilot_key=?`, roleSql ? [newName, pilotKey] : [pilotKey], () => res.json({ success: true, parserChanged: true }));
                     });
                 });
             });
