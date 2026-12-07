@@ -11,6 +11,7 @@
         // those into https://ID:PASSWORD@ccsplus.ual.com/..., and syncPilotICS() turns that into the login header.
         const UNITED_CAL_HOST = 'ccsplus.ual.com';
         const UNITED_CAL_PATH = '/calendarsyncapi/api/Calendar/GetCalendar';
+        const UNITED_SAVED_PASSWORD = '__saved__'; // stands in for a saved password (routes/pilots.js ICS_SAVED_PASSWORD)
         const _calLinkOrig = {}; // prefix -> { airline, url } as loaded
         let _unitedCalFor = null;
 
@@ -59,7 +60,11 @@
             const c = _unitedCreds(_calUrlInput(prefix).value);
             document.getElementById('united-cal-id').value = c?.id || '';
             const pass = document.getElementById('united-cal-pass');
-            pass.value = c?.pass || '';
+            // The server never sends a saved password back (it sends UNITED_SAVED_PASSWORD), so the box stays
+            // empty and blank means keep the saved one.
+            const saved = c?.pass === UNITED_SAVED_PASSWORD;
+            pass.value = saved ? '' : (c?.pass || '');
+            pass.placeholder = saved ? 'Saved. Leave blank to keep it' : '15 characters';
             pass.type = 'password';
             document.getElementById('united-cal-error').classList.add('hidden');
             document.getElementById('united-cal-modal').classList.remove('hidden');
@@ -73,12 +78,14 @@
 
         function saveUnitedCalModal() {
             const id = document.getElementById('united-cal-id').value.trim().toUpperCase();
-            const pass = document.getElementById('united-cal-pass').value.trim();
+            let pass = document.getElementById('united-cal-pass').value.trim();
             const err = document.getElementById('united-cal-error');
             const fail = msg => { err.textContent = msg; err.classList.remove('hidden'); };
             if (!/^[A-Z0-9]{3,12}$/.test(id)) return fail('Enter your United ID, like U123456.');
-            if (!pass) return fail('Enter the calendar password you set in CCS+.');
             if (!_unitedCalFor) return closeUnitedCalModal();
+            const cur = _unitedCreds(_calUrlInput(_unitedCalFor).value);
+            if (!pass && cur?.pass === UNITED_SAVED_PASSWORD && cur.id.toUpperCase() === id) pass = UNITED_SAVED_PASSWORD;
+            if (!pass) return fail(cur?.pass === UNITED_SAVED_PASSWORD ? 'A new United ID needs its calendar password.' : 'Enter the calendar password you set in CCS+.');
             _calUrlInput(_unitedCalFor).value =
                 `https://${encodeURIComponent(id)}:${encodeURIComponent(pass)}@${UNITED_CAL_HOST}${UNITED_CAL_PATH}`;
             const prefix = _unitedCalFor;

@@ -1,4 +1,5 @@
         // ── Schedaero Sync ───────────────────────────────────────────────
+        const SCHEDAERO_SAVED = '__saved__'; // stands in for a saved token/cookie (server.js SCHEDAERO_SAVED)
         async function openSchedaeroSync(expired = false) {
             document.getElementById('schedaero-error').classList.add('hidden');
             // Set cookie-only mode when session expired
@@ -8,8 +9,13 @@
             document.getElementById('schedaero-month-range').classList.toggle('hidden', expired);
             // Populate from localStorage immediately
             document.getElementById('schedaero-url').value      = localStorage.getItem('schedaero_url')      || '';
-            document.getElementById('schedaero-apitoken').value = localStorage.getItem('schedaero_apitoken') || '';
-            document.getElementById('schedaero-cookie').value   = localStorage.getItem('schedaero_cookie')   || '';
+            // The token and cookie live only on the server; the server sends a placeholder for saved ones.
+            // Older builds kept them in this browser's storage: remove those copies.
+            localStorage.removeItem('schedaero_apitoken'); localStorage.removeItem('schedaero_cookie');
+            for (const id of ['schedaero-apitoken', 'schedaero-cookie']) {
+                const el = document.getElementById(id);
+                el.value = ''; el.dataset.saved = ''; el.placeholder = el.dataset.ph ??= el.placeholder;
+            }
             const lb = localStorage.getItem('schedaero_months_back');
             const la = localStorage.getItem('schedaero_months_ahead');
             if (lb) document.getElementById('schedaero-months-back').value = lb;
@@ -18,8 +24,12 @@
             try {
                 const c = await fetch(`${API_BASE}/settings/schedaero-creds?token=${myToken || ''}`).then(r => r.json());
                 if (c.url)         document.getElementById('schedaero-url').value         = c.url;
-                if (c.apiToken)    document.getElementById('schedaero-apitoken').value    = c.apiToken;
-                if (c.cookie)      document.getElementById('schedaero-cookie').value      = c.cookie;
+                // A saved token/cookie comes back as SCHEDAERO_SAVED: leave the box empty, blank keeps it.
+                for (const [id, v] of [['schedaero-apitoken', c.apiToken], ['schedaero-cookie', c.cookie]]) {
+                    if (v !== SCHEDAERO_SAVED) continue;
+                    const el = document.getElementById(id);
+                    el.dataset.saved = '1'; el.placeholder = 'Saved. Leave blank to keep it';
+                }
                 if (c.monthsBack)  document.getElementById('schedaero-months-back').value = c.monthsBack;
                 if (c.monthsAhead) document.getElementById('schedaero-months').value      = c.monthsAhead;
             } catch (_) {}
@@ -64,8 +74,9 @@
 
         async function syncSchedaero() {
             const url      = document.getElementById('schedaero-url').value.trim();
-            const apiToken = document.getElementById('schedaero-apitoken').value.trim();
-            const cookie   = document.getElementById('schedaero-cookie').value.trim();
+            const _orSaved = id => { const el = document.getElementById(id); return el.value.trim() || (el.dataset.saved ? SCHEDAERO_SAVED : ''); };
+            const apiToken = _orSaved('schedaero-apitoken');
+            const cookie   = _orSaved('schedaero-cookie');
             const count    = parseInt(document.getElementById('schedaero-months').value);
             const errEl    = document.getElementById('schedaero-error');
             const btn      = document.getElementById('schedaero-sync-btn');
@@ -119,8 +130,6 @@
             } else {
                 // Persist creds only after a fully successful sync
                 localStorage.setItem('schedaero_url',          url);
-                localStorage.setItem('schedaero_apitoken',     apiToken);
-                localStorage.setItem('schedaero_cookie',       cookie);
                 localStorage.setItem('schedaero_months_back',  monthsBack);
                 localStorage.setItem('schedaero_months_ahead', monthsAhead);
                 fetch(`${API_BASE}/settings/schedaero-creds?token=${myToken || ''}`, {

@@ -5,7 +5,7 @@ module.exports = function register(app, deps) {
         getDB, _resolvePilotToken, _canViewPilot, getParserForPilot, requireCanViewPilot, _airportCities,
         upload, _handlePilotUpload, norm3Airport, cleanText, cleanAirport, _computeSeamWindow,
         ejaFlightNumber, _closeOutTourLegs, generateToken, requireAdmin, syncPilotICS, requireKyle,
-        isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds,
+        isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, SCHEDAERO_SAVED,
     } = deps;
 
 // Admin-only: full pilot rows including the login token (used by the admin panel to show/copy
@@ -958,16 +958,41 @@ app.get('/api/segments', requireAdmin, (req, res) => {
 // their choosing (the server fetches it unconditionally), not just overwrite the schedule once.
 // Now gated the same as the other pilot-scoped write endpoints (admin, or the pilot syncing
 // their own schedule).
+// A link with a login in it (United CCS+: https://ID:PASSWORD@ccsplus...) never goes back to the browser with
+// the password: GET /ics-url sends ICS_SAVED_PASSWORD in its place (the app is plain http, so this keeps the
+// password to the one trip when it's first typed). A sync that sends the placeholder back, with the same
+// host and ID, gets the saved password put back in; a different host or ID needs the real password.
+const ICS_SAVED_PASSWORD = '__saved__';
+function _maskIcsUrl(url) {
+    try { const u = new URL(url); if (!u.password) return url; u.password = ICS_SAVED_PASSWORD; return u.toString(); } catch { return url; }
+}
+function _unmaskIcsUrl(url, storedUrl) {
+    let u; try { u = new URL(url); } catch { return { url }; }
+    if (decodeURIComponent(u.password) !== ICS_SAVED_PASSWORD) return { url };
+    let s; try { s = new URL(storedUrl || ''); } catch { s = null; }
+    if (!s || !s.password || s.host !== u.host || decodeURIComponent(s.username).toUpperCase() !== decodeURIComponent(u.username).toUpperCase())
+        return { error: 'Enter the calendar password again' };
+    u.password = s.password;
+    return { url: u.toString() };
+}
+
 app.post('/api/pilots/:pilotKey/sync-ics', async (req, res) => {
     const { pilotKey } = req.params;
     if (pilotKey === 'admin') return res.status(403).json({ error: 'Not allowed' });
-    const { url, token } = req.body;
+    const { token } = req.body;
+    let { url } = req.body;
     if (!url) return res.status(400).json({ error: 'url is required' });
 
     const db = getDB();
     _resolvePilotToken(token, db, async (status, msg, callerKey) => {
     if (status) return res.status(status).json({ error: msg });
     if (callerKey !== 'admin' && callerKey !== pilotKey) return res.status(403).json({ error: 'Not authorized to sync this pilot\'s schedule' });
+
+    db.get(`SELECT value FROM settings WHERE key=?`, [`${pilotKey}_ics_url`], async (eS, row) => {
+    let stored = null; try { stored = row ? JSON.parse(row.value).url : null; } catch {}
+    const un = _unmaskIcsUrl(url, stored);
+    if (un.error) return res.status(400).json({ error: un.error });
+    url = un.url;
 
     db.run(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`,
         [`${pilotKey}_ics_url`, JSON.stringify({ url })]);
@@ -978,6 +1003,7 @@ app.post('/api/pilots/:pilotKey/sync-ics', async (req, res) => {
     } catch (err) {
         res.status(err.status || 500).json({ error: err.message });
     }
+    });
     });
 });
 
@@ -993,14 +1019,18 @@ app.get('/api/pilots/:pilotKey/ics-url', (req, res) => {
     db.get(`SELECT value FROM settings WHERE key=?`, [`${pilotKey}_ics_url`], (err, row) => {
         if (err) return res.status(500).json({ error: err.message });
         const data = row ? JSON.parse(row.value) : null;
-        res.json({ url: data?.url || null });
+        res.json({ url: data?.url ? _maskIcsUrl(data.url) : null });
     });
     });
 });
 
 // Schedaero sync — fetch one month using credentials from request body
 app.post('/api/pilots/kyle/sync-schedaero', requireKyle, async (req, res) => {
-    const { cookie, schedaeroUrl, apiToken, month, year } = req.body;
+    let { cookie, schedaeroUrl, apiToken, month, year } = req.body;
+    // The browser only ever has the placeholder for a saved token or cookie: use the saved one.
+    const saved = getSchedaeroCreds();
+    if (cookie === SCHEDAERO_SAVED) cookie = saved.cookie;
+    if (apiToken === SCHEDAERO_SAVED) apiToken = saved.apiToken;
     if (!cookie || !schedaeroUrl || !apiToken) {
         return res.status(400).json({ error: 'cookie, schedaeroUrl, and apiToken are required' });
     }

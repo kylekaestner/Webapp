@@ -6,7 +6,7 @@ module.exports = function register(app, deps) {
         pushToAll, requireKyle, getSchedaeroCreds, isSchedaeroUrl, saveSchedaeroCreds, requireSettingsAccess,
         _resolveIntelAuthor, WRAPPED_OPENS, WRAPPED_PREVIEW, _wrappedAll, wrappedCrossings, _wrappedHelpers,
         _airportCities, wrappedPercentiles, _shareLinkOwner, _shareLinkJson, cleanText, SHARE_LINK_LIMIT,
-        generateToken, logEvent,
+        generateToken, logEvent, maskedSchedaeroCreds,
     } = deps;
 
 // My friends, plus pending requests in both directions.
@@ -260,7 +260,8 @@ app.post('/api/notifications/crossing', (req, res) => {
 
 // Kyle's Schedaero session (kept in .env, see getSchedaeroCreds). Declared before the generic
 // settings routes so it never falls through to the settings table.
-app.get('/api/settings/schedaero-creds', requireKyle, (req, res) => res.json(getSchedaeroCreds()));
+// The token and cookie go back as a placeholder, never the real values (see maskedSchedaeroCreds).
+app.get('/api/settings/schedaero-creds', requireKyle, (req, res) => res.json(maskedSchedaeroCreds()));
 
 app.post('/api/settings/schedaero-creds', requireKyle, (req, res) => {
     const { url, apiToken, cookie, monthsBack, monthsAhead } = req.body || {};
