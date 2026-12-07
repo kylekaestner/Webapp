@@ -64,7 +64,7 @@
             // empty and blank means keep the saved one.
             const saved = c?.pass === UNITED_SAVED_PASSWORD;
             pass.value = saved ? '' : (c?.pass || '');
-            pass.placeholder = saved ? 'Saved. Leave blank to keep it' : '15 characters';
+            pass.placeholder = saved ? '•••••••••••••••' : '15 characters';
             pass.type = 'password';
             document.getElementById('united-cal-error').classList.add('hidden');
             document.getElementById('united-cal-modal').classList.remove('hidden');

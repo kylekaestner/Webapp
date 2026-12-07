@@ -28,7 +28,7 @@
                 for (const [id, v] of [['schedaero-apitoken', c.apiToken], ['schedaero-cookie', c.cookie]]) {
                     if (v !== SCHEDAERO_SAVED) continue;
                     const el = document.getElementById(id);
-                    el.dataset.saved = '1'; el.placeholder = 'Saved. Leave blank to keep it';
+                    el.dataset.saved = '1'; el.placeholder = '••••••••••••••••••••';
                 }
                 if (c.monthsBack)  document.getElementById('schedaero-months-back').value = c.monthsBack;
                 if (c.monthsAhead) document.getElementById('schedaero-months').value      = c.monthsAhead;
