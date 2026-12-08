@@ -27,6 +27,8 @@
         function render() {
             const gridContainer = document.getElementById('calendar-grid-content');
             const listContainer = document.getElementById('calendar-list-content');
+            // Legs past their schedule window with no proof they flew: a late TFMS estimate keeps them open.
+            _checkLateLegs([currentPilot], () => { if (currentView === 'grid' || currentView === 'list') render(); });
             gridContainer.innerHTML = '';
             listContainer.innerHTML = '';
 

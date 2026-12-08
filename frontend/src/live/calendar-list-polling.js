@@ -143,6 +143,7 @@
                                 // seen airborne and we're now past its own known/estimated arrival
                                 // with nothing newer confirming it's still going, it must have landed.
                                 const everAirborne = statusData?.airborne?.includes(cs);
+                                _noteLateEta(cs, depMs, arrMs, statusData?.times?.[cs]); // keeps a late leg active past its schedule
                                 const estEtaMs = statusData?.times?.[cs]?.eta ? new Date(statusData.times[cs].eta).getTime() : 0;
                                 const effArrMs = Math.max(arrMs || 0, estEtaMs);
                                 if (everAirborne && effArrMs && Date.now() >= effArrMs && !_confirmedParked.has(parkedKey(cs, depApt))) {

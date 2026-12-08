@@ -219,6 +219,8 @@
             // loadPilot() already loaded these, so the map doesn't wait on a refresh. If it finds a
             // new one, redraw. The set only grows, so this can't loop.
             _reloadLandedEarly().then(grew => { if (grew && currentView === 'map') renderMap(); });
+            // Same for a leg running hours late: keep it open until TFMS's estimated arrival (_checkLateLegs).
+            _checkLateLegs((mapAllMode || mapDayMode) ? getCrewVisible() : [currentPilot], () => { if (currentView === 'map') renderMap(); });
             mapRenderGen++;
             if (mapDayMode) { renderDayMap(); return; }
             if (mapAllMode) { renderAllPilotsMap(); return; }

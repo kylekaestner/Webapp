@@ -287,3 +287,40 @@
             if (!_NJ_CS_RE.test(cs || '')) return;
             setTimeout(() => { if (currentPilot) loadPilot(currentPilot); }, 20000);
         }
+
+        // A leg whose schedule window (scheduled arrival + 90 min) has run out with nothing proving it flew: ask
+        // /api/flight-status for TFMS's estimate, per leg, and re-render if a later estimated arrival keeps it
+        // open (see _legLateEta in core/state.js). Nothing else asks: the grid/list poller only attaches to legs
+        // still inside their window, so a page opened after it ran out showed a 5.5 h late leg as completed
+        // (Drew's GJS4414, 12/7). Legs that departed in the last 18 h; each leg at most every 2 min.
+        const _lateEtaChecked = new Map();
+        async function _checkLateLegs(pilotKeys, rerender) {
+            if (isDemo || !Array.isArray(pilotKeys)) return;
+            const now = Date.now();
+            const since = new Date(now - 20 * 3600000).toISOString().slice(0, 10);
+            const legs = [];
+            for (const pk of pilotKeys) {
+                for (const s of (pilotsCache[pk]?.segments || [])) {
+                    if (s.type !== 'flight' || s.auto_leg_cancelled || !s.departure_time || !s.arrival_time) continue;
+                    if (s.departure_time.slice(0, 10) < since) continue;
+                    const dMs = flightUTCTime(s.departure_time, s.departure_airport)?.getTime();
+                    const aMs = flightUTCTime(s.arrival_time, s.arrival_airport)?.getTime();
+                    if (!dMs || !aMs || dMs > now || dMs < now - 18 * 3600000) continue;
+                    if (now <= aMs + LATE_ARRIVAL_GRACE_MS && !_lateEtaFor(deriveCallsign(s, pk), dMs)) continue; // still in its own window: the poller has it
+                    const cs = deriveCallsign(s, pk);
+                    if (!cs || _confirmedParked.has(parkedKey(cs, s.departure_airport)) || _isLandedEarly(cs, aMs)) continue;
+                    const key = _delayedKey(cs, dMs);
+                    if (now - (_lateEtaChecked.get(key) || 0) < 120000) continue;
+                    _lateEtaChecked.set(key, now);
+                    legs.push({ cs, dMs, aMs, dep: s.departure_airport || '' });
+                }
+            }
+            if (!legs.length) return;
+            // One request per leg: the server answers per callsign, and two legs can share one.
+            const results = await Promise.all(legs.map(l =>
+                fetch(`${API_BASE}/flight-status?callsigns=${encodeURIComponent(l.cs)}&origins=${encodeURIComponent(l.dep)}&arrivals=${encodeURIComponent(new Date(l.aMs).toISOString())}&deps=${encodeURIComponent(new Date(l.dMs).toISOString())}`)
+                    .then(r => r.ok ? r.json() : null).catch(() => null)));
+            let changed = false;
+            legs.forEach((l, i) => { if (_noteLateEta(l.cs, l.dMs, l.aMs, results[i]?.times?.[l.cs])) changed = true; });
+            if (changed && typeof rerender === 'function') rerender();
+        }

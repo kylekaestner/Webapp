@@ -121,7 +121,34 @@
             // same fact as it being over; only a confirmed-parked flag (checked above) or a real
             // arrival estimate (once one exists) should ever end the active window.
             if (!arrMs) return depMs <= nowMs;
-            return depMs <= nowMs && nowMs <= arrMs + LATE_ARRIVAL_GRACE_MS;
+            // A leg running late lasts until TFMS's estimated arrival, not the scheduled one (see _legLateEta).
+            const effArrMs = Math.max(arrMs, _lateEtaFor(csig, depMs));
+            return depMs <= nowMs && nowMs <= effArrMs + LATE_ARRIVAL_GRACE_MS;
+        }
+        // TFMS's estimated arrival for a leg running later than its schedule, per leg: keyed by callsign AND this
+        // leg's scheduled departure (_delayedKey), never by callsign alone. Without it a leg counted as over 90 min
+        // after its SCHEDULED arrival: Drew's GJS4414 EWR->RIC (12/7) left 5.5 h late and read completed on the
+        // grid, list and map hours before it flew. Filled by _noteLateEta() from /api/flight-status (the grid/list
+        // poller, and _checkLateLegs() for legs whose schedule window ran out before anything polled them).
+        const _legLateEta = new Map();
+        function _lateEtaFor(cs, depMs) { return (cs && depMs) ? (_legLateEta.get(_delayedKey(cs, depMs)) || 0) : 0; }
+        // t = /api/flight-status times[cs] for this leg (the server already matches it to the leg's origin).
+        // Returns true when this changes what isFlightStillActive() would say.
+        function _noteLateEta(cs, depMs, arrMs, t) {
+            if (!cs || !depMs || !arrMs || !t) return false; // no times at all: keep what we knew
+            const key = _delayedKey(cs, depMs), had = _legLateEta.get(key) || 0, now = Date.now();
+            const etd = t?.etd ? Date.parse(t.etd) : 0, eta = t?.eta ? Date.parse(t.eta) : 0;
+            const on = t?.airlineOnTime ? Date.parse(t.airlineOnTime) : 0;
+            let next = 0;
+            // Landed (the airline's touchdown is in the past): over, whatever the estimate said.
+            if (!(on && on <= now) && eta > arrMs) {
+                // About THIS departure, not a later flight on the same number: the estimated departure has to
+                // fall between 30 min before this leg's scheduled departure and 12 h after it.
+                if (!etd || (etd >= depMs - 30 * 60000 && etd <= depMs + 12 * 3600000)) next = eta;
+            }
+            if (next === had) return false;
+            if (next) _legLateEta.set(key, next); else _legLateEta.delete(key);
+            return true;
         }
         // callsign -> the specific marker/arc/hit-line layer objects currently on the map for it.
         // _livePollers is cleared on every render, so it can't reliably tell a fresh
