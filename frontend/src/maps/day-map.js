@@ -641,6 +641,9 @@
                     ? `<div class="live-status-line" style="font-size:10px;color:#f97316;font-weight:800;letter-spacing:.04em;margin-top:6px">DELAYED · ETD ${formatTimeISO(new Date(_etdMs).toISOString(), f.departureAirport)}</div>`
                     : (depTime && depTime <= now)
                     ? `<div class="live-status-line" style="font-size:10px;color:#eab308;font-weight:800;letter-spacing:.04em;margin-top:6px">DEPARTURE DUE</div>`
+                    : _getConfirmedDelayEtd(_cs, depTime?.getTime())
+                    // Not yet at its scheduled time but known to be late (_checkLateLegs): the delay, counted to the ETD.
+                    ? `<div class="live-status-line" style="font-size:10px;color:#f97316;font-weight:800;letter-spacing:.04em;margin-top:6px">DELAYED · ETD ${formatTimeISO(_getConfirmedDelayEtd(_cs, depTime.getTime()), f.departureAirport)} · DEPARTS IN ${formatDurationMinutes(Math.max(0, Math.round((Date.parse(_getConfirmedDelayEtd(_cs, depTime.getTime())) - now) / 60000)))}</div>`
                     : `<div class="live-status-line" style="font-size:10px;color:#3b82f6;font-weight:800;letter-spacing:.04em;margin-top:6px">DEPARTS IN ${formatDurationMinutes(Math.round((depTime - now) / 60000))}</div>`;
 
                 const dayPopup = `

@@ -274,7 +274,10 @@
                         // not-yet-departed one, until one of the three poller-confirmed states below
                         // resolves it -- normally within one poll cycle.
                         const confirmedLive = isActiveLeg && _confirmedLive.has(_delayedKey(csig, depMs));
-                        const confirmedDelayEtd = isActiveLeg && !confirmedLive ? _getConfirmedDelayEtd(csig, depMs) : null;
+                        // A leg not yet at its scheduled departure shows a known delay too (_checkLateLegs fills it), so a day that
+                        // runs late shows every late leg, not "departs in 27 min" behind a leg six hours late.
+                        const _upcoming = !isActiveLeg && !!depMs && nowMs < depMs;
+                        const confirmedDelayEtd = ((isActiveLeg && !confirmedLive) || _upcoming) ? _getConfirmedDelayEtd(csig, depMs) : null;
                         const confirmedDue = isActiveLeg && !confirmedLive && !confirmedDelayEtd && _confirmedDue.has(_delayedKey(csig, depMs));
                         const showActiveGlow = confirmedLive;
                         const _notConfirmedColor = confirmedDelayEtd ? '249,115,22' : '234,179,8'; // orange (delayed) vs amber (due)
@@ -303,7 +306,7 @@
                         // the overnight/turn-time line, cluttering the mobile grid and making legs
                         // harder to scroll through/read -- the exact thing that CSS rule exists to
                         // prevent for every other non-first child.
-                        if (isActiveLeg && csig) {
+                        if ((isActiveLeg || confirmedDelayEtd) && csig) {
                             const _noteText = confirmedDelayEtd ? `DELAYED · ETD ${formatTimeISO(confirmedDelayEtd, depApt)}` : (confirmedDue ? 'DEPARTURE DUE' : '');
                             html += `<div class="leg-delay-line" id="delay-${csig}" style="font-size:9px;font-weight:800;color:#${confirmedDelayEtd ? 'f97316' : 'eab308'};margin-top:2px">${_noteText}</div>`;
                         }
@@ -553,7 +556,8 @@
                                 // Same "don't glow green for a flight nothing has confirmed left the
                                 // gate" check as the grid -- see its own comment.
                                 const confirmedLive2 = isActiveLeg2 && _confirmedLive.has(_delayedKey(csig2, depMs2));
-                                const confirmedDelayEtd2 = isActiveLeg2 && !confirmedLive2 ? _getConfirmedDelayEtd(csig2, depMs2) : null;
+                                const _upcoming2 = !isActiveLeg2 && !!depMs2 && nowMs2 < depMs2; // see the grid's _upcoming
+                                const confirmedDelayEtd2 = ((isActiveLeg2 && !confirmedLive2) || _upcoming2) ? _getConfirmedDelayEtd(csig2, depMs2) : null;
                                 const confirmedDue2 = isActiveLeg2 && !confirmedLive2 && !confirmedDelayEtd2 && _confirmedDue.has(_delayedKey(csig2, depMs2));
                                 const showActiveGlow2 = confirmedLive2;
                                 const rowAccent2 = showActiveGlow2 ? '#22c55e' : confirmedDelayEtd2 ? '#f97316' : confirmedDue2 ? '#eab308' : isPersonal ? '#a78bfa' : isCommute ? '#f59e0b' : (PILOT_COLORS[currentPilot] || '#38bdf8');
@@ -567,7 +571,7 @@
                                 // not in badgeRow -- same "note sits under the overnight line" placement
                                 // as the grid. Pre-filled when already known at render time, same
                                 // wording/colors as the map's 'delayed'/'due' states.
-                                const delayLine2 = (isActiveLeg2 && csig2)
+                                const delayLine2 = ((isActiveLeg2 || confirmedDelayEtd2) && csig2)
                                     ? `<div id="delay-${csig2}" class="text-[10px] font-bold mt-0.5" style="color:${confirmedDelayEtd2 ? '#f97316' : '#eab308'}">${confirmedDelayEtd2 ? `DELAYED · ETD ${formatTimeISO(confirmedDelayEtd2, depApt)}` : (confirmedDue2 ? 'DEPARTURE DUE' : '')}</div>`
                                     : '';
                                 const badgeRow = [

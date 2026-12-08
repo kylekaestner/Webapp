@@ -162,7 +162,7 @@ app.get('/api/flight-status', (req, res) => {
         let t;
         if (notStale(cs)) t = legMatch || tfms.getFlightTimes(cs);
         else {
-            t = lateLegTimes({ legMatch, flatTimes: tfms.getFlightTimes(cs), filedOrigin: tfms.getFlightData(cs)?.origin,
+            t = lateLegTimes({ legMatch, flatTimes: tfms.getFlightTimes(cs), filedOrigin: resolveKnownOrigin(cs),
                 expectedOrigin: exp, depMs: expectedDep[cs], sameAirport });
             if (!t) continue;
         }

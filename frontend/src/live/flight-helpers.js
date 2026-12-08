@@ -288,39 +288,64 @@
             setTimeout(() => { if (currentPilot) loadPilot(currentPilot); }, 20000);
         }
 
-        // A leg whose schedule window (scheduled arrival + 90 min) has run out with nothing proving it flew: ask
-        // /api/flight-status for TFMS's estimate, per leg, and re-render if a later estimated arrival keeps it
-        // open (see _legLateEta in core/state.js). Nothing else asks: the grid/list poller only attaches to legs
-        // still inside their window, so a page opened after it ran out showed a 5.5 h late leg as completed
-        // (Drew's GJS4414, 12/7). Legs that departed in the last 18 h; each leg at most every 2 min.
+        // Late legs, from /api/flight-status, per leg (callsign + scheduled departure):
+        //  - a leg whose schedule window (scheduled arrival + 90 min) ran out with nothing proving it flew: TFMS's
+        //    later estimated arrival keeps it open (_noteLateEta, core/state.js). Nothing else asks: the grid/list
+        //    poller only attaches to legs inside their window, so a page opened after it ran out showed a 5.5 h
+        //    late leg as completed (Drew's GJS4414, 12/7).
+        //  - a leg not yet at its scheduled departure (next 12 h): a TFMS estimated departure 10+ min late goes in
+        //    _confirmedDelayed, so every late leg of the day shows "Delayed · ETD", not "departs in 27 min" behind a
+        //    leg six hours late. Once its scheduled departure passes, the grid/list poller takes it over.
+        // Each leg at most every 2 min; while any leg is in question it re-checks itself every 2 min (one timer
+        // per caller), re-rendering only when an answer changes something.
         const _lateEtaChecked = new Map();
-        async function _checkLateLegs(pilotKeys, rerender) {
+        const _lateLegTimers = {};
+        async function _checkLateLegs(pilotKeys, rerender, tag = 'cal') {
             if (isDemo || !Array.isArray(pilotKeys)) return;
             const now = Date.now();
             const since = new Date(now - 20 * 3600000).toISOString().slice(0, 10);
+            const until = new Date(now + 14 * 3600000).toISOString().slice(0, 10);
             const legs = [];
+            let inQuestion = 0;
             for (const pk of pilotKeys) {
                 for (const s of (pilotsCache[pk]?.segments || [])) {
                     if (s.type !== 'flight' || s.auto_leg_cancelled || !s.departure_time || !s.arrival_time) continue;
-                    if (s.departure_time.slice(0, 10) < since) continue;
+                    const day = s.departure_time.slice(0, 10);
+                    if (day < since || day > until) continue;
                     const dMs = flightUTCTime(s.departure_time, s.departure_airport)?.getTime();
                     const aMs = flightUTCTime(s.arrival_time, s.arrival_airport)?.getTime();
-                    if (!dMs || !aMs || dMs > now || dMs < now - 18 * 3600000) continue;
-                    if (now <= aMs + LATE_ARRIVAL_GRACE_MS && !_lateEtaFor(deriveCallsign(s, pk), dMs)) continue; // still in its own window: the poller has it
+                    if (!dMs || !aMs || dMs < now - 18 * 3600000 || dMs > now + 12 * 3600000) continue;
                     const cs = deriveCallsign(s, pk);
-                    if (!cs || _confirmedParked.has(parkedKey(cs, s.departure_airport)) || _isLandedEarly(cs, aMs)) continue;
+                    if (!cs) continue;
+                    const upcoming = dMs > now;
+                    // Departed by the schedule and still inside its own window: the grid/list poller has it.
+                    if (!upcoming && now <= aMs + LATE_ARRIVAL_GRACE_MS && !_lateEtaFor(cs, dMs)) continue;
+                    if (!upcoming && (_confirmedParked.has(parkedKey(cs, s.departure_airport)) || _isLandedEarly(cs, aMs))) continue;
+                    inQuestion++;
                     const key = _delayedKey(cs, dMs);
                     if (now - (_lateEtaChecked.get(key) || 0) < 120000) continue;
                     _lateEtaChecked.set(key, now);
-                    legs.push({ cs, dMs, aMs, dep: s.departure_airport || '' });
+                    legs.push({ cs, dMs, aMs, dep: s.departure_airport || '', upcoming, key });
                 }
             }
+            clearTimeout(_lateLegTimers[tag]);
+            if (inQuestion) _lateLegTimers[tag] = setTimeout(() => _checkLateLegs(pilotKeys, rerender, tag), 125000);
             if (!legs.length) return;
             // One request per leg: the server answers per callsign, and two legs can share one.
             const results = await Promise.all(legs.map(l =>
                 fetch(`${API_BASE}/flight-status?callsigns=${encodeURIComponent(l.cs)}&origins=${encodeURIComponent(l.dep)}&arrivals=${encodeURIComponent(new Date(l.aMs).toISOString())}&deps=${encodeURIComponent(new Date(l.dMs).toISOString())}`)
                     .then(r => r.ok ? r.json() : null).catch(() => null)));
             let changed = false;
-            legs.forEach((l, i) => { if (_noteLateEta(l.cs, l.dMs, l.aMs, results[i]?.times?.[l.cs])) changed = true; });
+            legs.forEach((l, i) => {
+                const t = results[i]?.times?.[l.cs];
+                if (!l.upcoming) { if (_noteLateEta(l.cs, l.dMs, l.aMs, t)) changed = true; return; }
+                if (!t) return; // no answer: keep what we knew
+                const etd = t.etd ? Date.parse(t.etd) : 0;
+                // About this departure (not a later flight on the number), and 10+ min late.
+                const late = etd >= l.dMs + 10 * 60000 && etd <= l.dMs + 12 * 3600000;
+                const had = _confirmedDelayed.get(l.key);
+                if (late && had !== t.etd) { _confirmedDelayed.set(l.key, t.etd); changed = true; }
+                else if (!late && had) { _confirmedDelayed.delete(l.key); changed = true; }
+            });
             if (changed && typeof rerender === 'function') rerender();
         }
