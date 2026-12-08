@@ -1,5 +1,7 @@
 // live endpoints, moved out of server.js unchanged (2026-12-06). server.js calls this once, after
 // everything it hands over exists, in the same spot the routes used to be registered from.
+const { lateLegTimes } = require('../lib/late-leg');
+
 module.exports = function register(app, deps) {
     const {
         express, _resolvePilotToken, getDB, _earlyLandings, sameAirport, isParked,
@@ -148,14 +150,22 @@ app.get('/api/flight-status', (req, res) => {
             if (t.etd || t.eta) times[cs] = t;
             continue;
         }
-        if (!originCheckOk(cs) || !notStale(cs)) continue;
+        if (!originCheckOk(cs)) continue;
         // Leg-matched entry preferred over the flat tfms.getFlightTimes(cs) -- same reasoning as
         // withTfdmInfo()'s own leg-aware delay/phase fix: a callsign with several concurrently
         // filed legs (NetJets) can have the flat cache reflecting a DIFFERENT leg's times than
         // the one this specific expectedOrigin is actually asking about.
         const exp = expectedOrigin[cs];
         const legMatch = exp ? tfms.getAllLegTimes(cs).find(l => sameAirport(l.origin, exp)) : null;
-        const t = legMatch || tfms.getFlightTimes(cs);
+        // Past the leg's scheduled arrival + 90 min (notStale) the times are likely a later flight on the same
+        // number, but a leg running hours late still needs its own: lib/late-leg.js decides (Drew's GJS4414, 12/7).
+        let t;
+        if (notStale(cs)) t = legMatch || tfms.getFlightTimes(cs);
+        else {
+            t = lateLegTimes({ legMatch, flatTimes: tfms.getFlightTimes(cs), filedOrigin: tfms.getFlightData(cs)?.origin,
+                expectedOrigin: exp, depMs: expectedDep[cs], sameAirport });
+            if (!t) continue;
+        }
         // airlineOnTime/airlineInTime are the airline's own real OOOI report (actual touchdown /
         // actual gate arrival) -- confirmed live as a real, authoritative "this flight is
         // definitively done" signal that our own position-polling pipeline can miss entirely if
