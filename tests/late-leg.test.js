@@ -49,3 +49,9 @@ test("a different flight's original schedule (igtd hours off) with no origin kno
     const t = { igtd: '2026-12-08T03:10:00.000Z', etd: '2026-12-08T05:42:00.000Z', eta: '2026-12-08T06:13:00.000Z' };
     assert.equal(lateLegTimes({ flatTimes: t, filedOrigin: null, expectedOrigin: 'RIC', depMs: Date.parse('2026-12-08T00:55:00Z'), sameAirport }), null);
 });
+
+test('same number twice from the same airport (turn day): the later leg plan (its own igtd) does not answer for the first', () => {
+    const first = Date.parse('2026-12-07T14:00:00Z'); // SUS-STL, ran late
+    const laterPlan = { igtd: '2026-12-07T18:00:00.000Z', etd: '2026-12-07T18:20:00.000Z', eta: '2026-12-07T19:00:00.000Z' }; // SUS-STL again
+    assert.equal(lateLegTimes({ flatTimes: laterPlan, filedOrigin: 'KSUS', expectedOrigin: 'SUS', depMs: first, sameAirport }), null);
+});

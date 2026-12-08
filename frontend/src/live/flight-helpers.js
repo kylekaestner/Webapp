@@ -325,7 +325,8 @@
                     const key = _delayedKey(cs, dMs);
                     if (now - (_lateEtaChecked.get(key) || 0) < 120000) continue;
                     _lateEtaChecked.set(key, now);
-                    legs.push({ cs, dMs, aMs, dep: s.departure_airport || '', upcoming, key });
+                    if (_NJ_CS_RE.test(cs) || _sameNumberNearby(pk, cs, dMs)) continue; // see _noteLateEta
+                    legs.push({ cs, dMs, aMs, dep: s.departure_airport || '', upcoming, key, pk });
                 }
             }
             clearTimeout(_lateLegTimers[tag]);
@@ -338,7 +339,7 @@
             let changed = false;
             legs.forEach((l, i) => {
                 const t = results[i]?.times?.[l.cs];
-                if (!l.upcoming) { if (_noteLateEta(l.cs, l.dMs, l.aMs, t)) changed = true; return; }
+                if (!l.upcoming) { if (_noteLateEta(l.cs, l.dMs, l.aMs, t, l.pk)) changed = true; return; }
                 if (!t) return; // no answer: keep what we knew
                 const etd = t.etd ? Date.parse(t.etd) : 0;
                 // About this departure (not a later flight on the number), and 10+ min late.

@@ -285,7 +285,11 @@
                 // not generous. Reused LATE_ARRIVAL_GRACE_MS (90min) instead -- the same "how long
                 // past scheduled arrival is a flight still plausibly this same flight" judgment
                 // call already made for the grid/list views, not a new number invented for this.
-                if (scheduledArrUTC && Date.now() > scheduledArrUTC.getTime() + LATE_ARRIVAL_GRACE_MS) {
+                // Measured from the later of the scheduled and TFMS's estimated arrival (_legLateEta): Drew's GJS4414
+                // (12/7) took off 4 h after its scheduled arrival and this ended the tracker on its first poll, so the
+                // Route Map never showed it live.
+                const _effArrMs = scheduledArrUTC ? Math.max(scheduledArrUTC.getTime(), _lateEtaFor(callsign, scheduledDepUTC?.getTime())) : 0;
+                if (_effArrMs && Date.now() > _effArrMs + LATE_ARRIVAL_GRACE_MS) {
                     finishTracking(false);
                     return;
                 }
@@ -297,7 +301,7 @@
                     // live, Sam's LGA-TUL kept showing "in the air" with a real but WRONG dashed
                     // route/position (Republic's genuine TUL-LGA return under the same RPA4605),
                     // since this fetch never told the server which direction it actually meant.
-                    const _originQs = (depAirportCode ? `&origin=${encodeURIComponent(depAirportCode)}` : '') + (scheduledArrUTC ? `&arrMs=${scheduledArrUTC.getTime()}` : '') + (arrAirportCode ? `&dest=${encodeURIComponent(arrAirportCode)}` : '');
+                    const _originQs = (depAirportCode ? `&origin=${encodeURIComponent(depAirportCode)}` : '') + (_effArrMs ? `&arrMs=${_effArrMs}` : '') + (arrAirportCode ? `&dest=${encodeURIComponent(arrAirportCode)}` : '');
                     const d = await fetch(`${API_BASE}/live-position?callsign=${encodeURIComponent(callsign)}${_depQs}${_originQs}`).then(r => r.json());
                     // Another leg took this callsign over while we waited. Drawing now would leave this leg's
                     // trail and last position on the map with nothing to clear them until a refresh.
@@ -425,7 +429,9 @@
                         // a flat ~40s threshold produced a false LANDED EARLY/COMPLETED classification
                         // for a flight confirmed still genuinely airborne, far from its destination.
                         // Close to or past the scheduled arrival, a short gap is far more plausibly real.
-                        const minsToSchedArr = scheduledArrUTC ? (scheduledArrUTC.getTime() - Date.now()) / 60000 : -Infinity;
+                        // From the effective arrival (scheduled, or TFMS's later estimate): a leg running hours late is
+                        // always past its scheduled one, and a ~40 s gap would call it landed.
+                        const minsToSchedArr = _effArrMs ? (_effArrMs - Date.now()) / 60000 : -Infinity;
                         const probablyLandedThreshold = minsToSchedArr > 15 ? 38 /* ~5 min */ : 5 /* ~40s */;
                         if (!_isNetjetsLeg && confirmedAirborne && missCount >= probablyLandedThreshold) {
                             const early = !_isNetjetsLeg && scheduledArrUTC && new Date() < scheduledArrUTC;
@@ -451,9 +457,11 @@
                                 }
                             } catch (_) {}
                         }
-                        if (scheduledArrUTC) {
-                            const pastArr = new Date() > scheduledArrUTC;
-                            if (pastArr && (missCount >= 3 || new Date() > new Date(scheduledArrUTC.getTime() + 30 * 60000))) {
+                        // Past the effective arrival, not the scheduled one: a late leg is always past its scheduled arrival,
+                        // so three missed polls ended Drew's late GJS4414 tracker and marked it parked everywhere (12/7).
+                        if (_effArrMs) {
+                            const pastArr = Date.now() > _effArrMs;
+                            if (pastArr && (missCount >= 3 || Date.now() > _effArrMs + 30 * 60000)) {
                                 finishTracking(false);
                             }
                         }

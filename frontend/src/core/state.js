@@ -131,11 +131,27 @@
         // grid, list and map hours before it flew. Filled by _noteLateEta() from /api/flight-status (the grid/list
         // poller, and _checkLateLegs() for legs whose schedule window ran out before anything polled them).
         const _legLateEta = new Map();
+        // Does this pilot have another leg on this callsign departing within 12 h either side of this one?
+        function _sameNumberNearby(pilotKey, cs, depMs) {
+            const from = new Date(depMs - 13 * 3600000).toISOString().slice(0, 10), to = new Date(depMs + 13 * 3600000).toISOString().slice(0, 10);
+            return (pilotsCache[pilotKey]?.segments || []).some(s => {
+                if (s.type !== 'flight' || s.auto_leg_cancelled || !s.departure_time) return false;
+                const day = s.departure_time.slice(0, 10);
+                if (day < from || day > to) return false;
+                const d = flightUTCTime(s.departure_time, s.departure_airport)?.getTime();
+                return d && d !== depMs && Math.abs(d - depMs) <= 12 * 3600000 && deriveCallsign(s, pilotKey) === cs;
+            });
+        }
         function _lateEtaFor(cs, depMs) { return (cs && depMs) ? (_legLateEta.get(_delayedKey(cs, depMs)) || 0) : 0; }
         // t = /api/flight-status times[cs] for this leg (the server already matches it to the leg's origin).
         // Returns true when this changes what isFlightStillActive() would say.
-        function _noteLateEta(cs, depMs, arrMs, t) {
+        // pilotKey: whose leg, for the same-number check below (omit only where the pilot isn't known).
+        function _noteLateEta(cs, depMs, arrMs, t, pilotKey = currentPilot) {
             if (!cs || !depMs || !arrMs || !t) return false; // no times at all: keep what we knew
+            // A number this pilot flies more than once within 12 h (a turn day on one callsign, an airline reusing a
+            // number): the times could be the other leg's, and keeping this leg open would track that flight. Those
+            // keep the schedule window. NetJets legs take their real times on the row itself (docs/netjets.md).
+            if (_NJ_CS_RE.test(cs) || _sameNumberNearby(pilotKey, cs, depMs)) return false;
             const key = _delayedKey(cs, depMs), had = _legLateEta.get(key) || 0, now = Date.now();
             const etd = t?.etd ? Date.parse(t.etd) : 0, eta = t?.eta ? Date.parse(t.eta) : 0;
             const on = t?.airlineOnTime ? Date.parse(t.airlineOnTime) : 0;

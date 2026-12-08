@@ -447,7 +447,11 @@
                 const d = flightUTCTime(f.departureTime, f.departureAirport);
                 const a = flightUTCTime(f.arrivalTime, f.arrivalAirport);
                 // Long enough after arrival for the server to confirm the flight flew, so it can be marked completed.
-                const inWindow = (d && a) && now.getTime() >= d.getTime() - PREFLIGHT_ROUTE_MS && now.getTime() <= a.getTime() + 4 * 60 * 60 * 1000;
+                // From the later of the scheduled and TFMS's estimated arrival (_legLateEta): Drew's GJS4414 (12/7),
+                // due 23:54Z, took off at 03:47Z, after this window had closed, so the map never asked, called it
+                // completed, and put his pin at IAD.
+                const effArrMs = a ? Math.max(a.getTime(), _lateEtaFor(cs, d?.getTime())) : 0;
+                const inWindow = (d && a) && now.getTime() >= d.getTime() - PREFLIGHT_ROUTE_MS && now.getTime() <= effArrMs + 4 * 60 * 60 * 1000;
                 if (inWindow) {
                     _activeCs.add(cs);
                     // The latest leg that has started, else the next one. A round trip on one flight number
