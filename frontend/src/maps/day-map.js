@@ -190,6 +190,8 @@
                 const cs = deriveCallsign(f, pilotKey);
                 const _earlyHere = _isLandedEarly(cs, a?.getTime());
                 if (_earlyHere) return false;
+                // Running late and TFMS's estimated departure is still ahead: at the gate, not in the air.
+                if (d && _lateEtdFor(cs, d.getTime()) > now2.getTime()) return false;
                 return isActive(f, d, a, cs);
             });
             if (isAirborne) return { airborne: true };
@@ -277,9 +279,20 @@
                 if (_isLandedEarly(cs, a?.getTime())) return true;
                 const d = flightUTCTime(f.departureTime, f.departureAirport);
                 if (d && d > now2) return false; // hasn't departed yet — can't be completed
-                if (a && a <= now2) return true;
-                return !!(isDone && d && isDone(f, d, a, cs));
+                if (isDone && d && isDone(f, d, a, cs)) return true;
+                // A late leg isn't over at its scheduled arrival: it lasts until TFMS's estimated arrival
+                // (_legLateEta). Drew's GJS4422 RIC->IAD (12/7), due 01:50Z, still at RIC at 05:17Z: counted
+                // completed on the schedule, so his pin sat at IAD.
+                if (d && _lateEtaFor(cs, d.getTime()) > now2.getTime()) return false;
+                return !!(a && a <= now2);
             });
+            // A late leg that hasn't landed is the next thing this pilot flies, even though its scheduled departure
+            // has passed, so the pin reads Layover at its origin instead of looking past it.
+            const _lateStillToFly = f => {
+                if (completedFlights.includes(f)) return false;
+                const d = flightUTCTime(f.departureTime, f.departureAirport);
+                return !!(d && d <= now2 && _lateEtaFor(deriveCallsign(f, pilotKey), d.getTime()) > now2.getTime());
+            };
             let lastFlight     = completedFlights[completedFlights.length - 1] || null;
             let lastArrival    = lastFlight?.arrivalAirport?.toUpperCase() || null;
             let lastArrUTC     = lastFlight ? flightUTCTime(lastFlight.arrivalTime, lastFlight.arrivalAirport) : null;
@@ -318,10 +331,11 @@
             // else means they aren't waiting here, however soon they next depart from here.
             const nextFlight = lastArrival ? pilotFlights.find(f => {
                 const dep = flightUTCTime(f.departureTime, f.departureAirport);
-                return dep && dep > now2;
+                return (dep && dep > now2) || _lateStillToFly(f);
             }) : null;
             const nextDepFromHere = nextFlight?.departureAirport?.toUpperCase() === lastArrival ? nextFlight : null;
-            const nextDepUTC = nextDepFromHere ? flightUTCTime(nextDepFromHere.departureTime, nextDepFromHere.departureAirport) : null;
+            let nextDepUTC = nextDepFromHere ? flightUTCTime(nextDepFromHere.departureTime, nextDepFromHere.departureAirport) : null;
+            if (nextDepFromHere && nextDepUTC) { const _etd = _lateEtdFor(deriveCallsign(nextDepFromHere, pilotKey), nextDepUTC.getTime()); if (_etd > nextDepUTC.getTime()) nextDepUTC = new Date(_etd); }
 
             // Mid-trip overnight: pilot is at a non-home airport with a future departure from there.
             // Includes turns at base — if the TOTAL ground time between arrival and that departure is

@@ -78,6 +78,8 @@ Priority order (numbered comments `// ── N. ──` in `_pilotHereNow()`):
 
 **`completedFlights` guard**: both `renderMap` and `renderDayMap` require `departureTimeUTC <= now` in addition to `arrivalTimeUTC <= now` before counting a flight as completed — without this, a manually-added transpacific flight whose `arrivalTime` was stored one day too early (a known `inferArrDate` limitation for >12h timezone crossings) would appear completed before it even departs.
 
+**A late leg isn't over at its scheduled arrival.** A leg with a TFMS estimated arrival still ahead (`_lateEtaFor`, see docs/live-tracking.md "A late leg stays open") isn't completed until that estimate, or until `isDone` sees it land. While its estimated departure is still ahead (`_lateEtdFor`, stored with the arrival estimate) it isn't airborne either, and it counts as the pilot's next leg, so the pin reads `Layover` at its origin. Drew's GJS4422 RIC->IAD (12/7) was due at 01:50Z and still at RIC at 05:17Z: his pin showed IAD.
+
 **Debug endpoint:** `GET /api/pilots/:key/here-now` returns `{ location, label, step_fired, step_detail, flights }` — a **separate server-side reimplementation** of this same priority chain, not a passthrough of the client's own logic, so the two can drift out of sync — check both when debugging a wrong pin. Uses approximate UTC conversion (raw `isoStr + 'Z'`) for local-time pilots; close enough for debugging, not pixel-perfect.
 
 Full discovery history for the two dated sub-fixes above (reserve fold-in, quick-turn measurement point): `CLAUDE_HISTORY.md § "Here Now" / pilot location pins`.

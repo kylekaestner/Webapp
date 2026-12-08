@@ -143,6 +143,10 @@
             });
         }
         function _lateEtaFor(cs, depMs) { return (cs && depMs) ? (_legLateEta.get(_delayedKey(cs, depMs)) || 0) : 0; }
+        // TFMS's estimated departure for the same late legs (only kept while _legLateEta has the leg). Once the
+        // flight is off, TFMS's ETD is its actual departure, so an ETD still ahead means it's at the gate.
+        const _legLateEtd = new Map();
+        function _lateEtdFor(cs, depMs) { return (cs && depMs) ? (_legLateEtd.get(_delayedKey(cs, depMs)) || 0) : 0; }
         // t = /api/flight-status times[cs] for this leg (the server already matches it to the leg's origin).
         // Returns true when this changes what isFlightStillActive() would say.
         // pilotKey: whose leg, for the same-number check below (omit only where the pilot isn't known).
@@ -162,6 +166,7 @@
                 // fall between 30 min before this leg's scheduled departure and 12 h after it.
                 if (!etd || (etd >= depMs - 30 * 60000 && etd <= depMs + 12 * 3600000)) next = eta;
             }
+            if (next && etd) _legLateEtd.set(key, etd); else _legLateEtd.delete(key);
             if (next === had) return false;
             if (next) _legLateEta.set(key, next); else _legLateEta.delete(key);
             return true;
