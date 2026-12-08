@@ -38,3 +38,14 @@ test('NetJets: the per-leg record from this origin answers without a filed-origi
 test('no scheduled departure sent (older clients): not trusted past the window', () => {
     assert.equal(lateLegTimes({ flatTimes: drew, filedOrigin: 'KEWR', expectedOrigin: 'EWR', depMs: undefined, sameAirport }), null);
 });
+
+test("right after a restart (no origin known): TFMS's original scheduled departure = this leg's proves it (GJS4422)", () => {
+    const dep4422 = Date.parse('2026-12-08T00:55:00Z');
+    const t = { igtd: '2026-12-08T00:55:00.000Z', etd: '2026-12-08T05:42:00.000Z', eta: '2026-12-08T06:13:00.000Z' };
+    assert.equal(lateLegTimes({ flatTimes: t, filedOrigin: null, expectedOrigin: 'RIC', depMs: dep4422, sameAirport }), t);
+});
+
+test("a different flight's original schedule (igtd hours off) with no origin known does not answer", () => {
+    const t = { igtd: '2026-12-08T03:10:00.000Z', etd: '2026-12-08T05:42:00.000Z', eta: '2026-12-08T06:13:00.000Z' };
+    assert.equal(lateLegTimes({ flatTimes: t, filedOrigin: null, expectedOrigin: 'RIC', depMs: Date.parse('2026-12-08T00:55:00Z'), sameAirport }), null);
+});
