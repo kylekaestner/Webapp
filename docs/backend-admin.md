@@ -149,6 +149,19 @@ Changing airline also moves the description (`role`) along when it still just na
 
 Full airline/parser-display-bug narrative: `CLAUDE_HISTORY.md § Admin panel`.
 
+## Pilot roster (prod)
+
+| Key | Name | Base | Home |
+|---|---|---|---|
+| kyle | Kyle Kaestner | KSUS | SUS (corporate, Part 91/135, SpiritJets/Schedaero) |
+| adam | Adam Burke | LGA | TUL (Republic) |
+| sam | Sam Byrne | LGA | STL (Republic) |
+| logan | Logan Hine | SFO | PHX (SkyWest) |
+| drew | Drew Sinelli | STL | STL (GoJet) |
+| mack | Mack Kraus | DFW | DFW (NetJets, manual tracking: docs/netjets.md) |
+
+More pilots join via `/join`. Every pilot's base, home, parser, airline and color come from the `pilots` table.
+
 ## Pilot roster is fully DB-driven — no hardcoded pilot config anywhere
 
 The `pilots` table (including `color`) is the **only** source of truth for every pilot's config, including the original 5. `server.js` has no hardcoded parser/airline-code maps (`getParserForPilot()` is just `pilotRow?.parser_type || 'csv'`). `app.html`'s `PILOT_KEYS`/`PILOT_COLORS`/`PILOT_NAMES`/`PILOT_ROLES`/`PILOT_HOME` all start **empty** for a real session and are populated entirely by `_syncPilotRoster()` from `/api/pilots-directory`, called inside `initIdentity()` before any pilot-dependent UI builds. Pill bar/sidebar order is alphabetical by name (`ORDER BY name`) with the signed-in pilot's own pill always pinned first via `_reorderPilotPills()` — no insertion-order or hardcoded ordering anywhere. The 5 static sidebar/pill `<button>` elements and the `PILOT_HOMES`/`PILOT_CARRIER` client-side fallback objects were removed outright — every pilot (including the original 5) is rendered/resolved dynamically now. `AIRLINE_OPTIONS` has a real SpiritJets/Schedaero entry for Kyle so his profile has a stable, selectable match (not "Other"). `PILOT_HOME_AIRPORTS` (Kyle's dual SUS/STL) remains a deliberate, scoped hardcoded exception (see "Key constants" above) — the schema has no second-home-airport column.

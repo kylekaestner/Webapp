@@ -46,6 +46,30 @@ Current behavior only. Past bugs and why things were built this way: `CLAUDE_HIS
 | `_hasNewerLegStarted()` | live/flight-helpers.js | Shared helper: has this pilot's same callsign already started a later-scheduled leg today |
 | `isFlightStillActive()` | core/state.js | Shared grid/list/day-detail/map "is this flight still active" check (90min grace past scheduled arrival, see "TFDM delay insight" below) |
 
+## Core state and identity (frontend/src/core/ and nearby)
+
+```js
+PILOT_KEYS / VALID_PILOTS   // same array ref; starts EMPTY for a real session, populated
+                             // entirely by _syncPilotRoster() from /api/pilots-directory
+                             // (demo mode still starts with its 4 fake fixture pilots)
+PILOT_HOME   // { [key]: homeAirport } -- populated from DB by _syncPilotRoster()
+             // (data.home_airport || PILOT_HOME[key]) is the safe pattern
+pilotsCache  // { [pilotKey]: apiResponse } -- populated lazily; persists for session
+             // NOT cleared on Refresh button -- only on page reload or upload
+METRO_GROUPS // airport -> metro key (LGA/EWR/JFK/TEB -> 'nyc', SUS/STL -> 'stl', etc.)
+LAYOVER_MS   // 5 * 3600000 -- threshold for a "real" layover vs transiting
+PILOT_HOME_AIRPORTS // kyle: ['SUS','STL'] -- Kyle's dual home-metro exception; everyone
+                     // else has exactly one. Deliberately hardcoded (no second-home column).
+```
+
+```js
+myPilot   // pilot_key of the logged-in pilot, or null
+myViewer  // key of view-only user, or null
+// Admin: myPilot === null && myViewer === null
+```
+
+`getCrewVisible()` → visible pilot keys: `visiblePilotKeys()` (self + friends, or everyone for admin/viewer) minus `_hiddenCrew`. Default is **visible** (docs/backend-admin.md "Friends system"). `_buildCrewVisibilityUI()` builds the "Your Crew" toggles for admin/viewer/demo only; real pilots get the toggle inline in the Friends panel.
+
 ## `#view-overlap` layout (important for iOS scroll)
 
 Must be flex column with filter bar OUTSIDE the scroll container:

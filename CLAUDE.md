@@ -30,7 +30,7 @@ This file is the short core, loaded every session. Detail lives in topic docs, r
 
 CrewSync is a private PWA for a group of pilots (Kyle, Adam, Sam, Logan, Drew, plus later joiners) to coordinate schedules. Key views: Calendar, List, Route Map, Crew Planning (Crossings + Off Days). Backend: Node/Express + SQLite. Frontend: one page, `public/app.html`, built from `frontend/` (markup template + the app script split by feature into ~30 files).
 
-Kyle also runs a Tampermonkey userscript (`public/frat-autofill.user.js`) that autofills PRISM SMS flight risk assessments from his CrewSync schedule — see its own section below.
+Kyle also runs a Tampermonkey userscript (`public/frat-autofill.user.js`) that autofills PRISM SMS flight risk assessments from his CrewSync schedule (docs/backend-admin.md).
 
 Prod server: `http://167.71.107.245:3000/` (managed via `pm2`, process name `dispatch`). **Deploy is git-based, not scp**: commit locally, `git push origin server`, then on the droplet `cd /var/www/Webapp && git pull origin server`, then `pm2 restart dispatch` after any `server.js`, `lib/`, `routes/`, `live/` or `parsers/` change (`public/app.html` changes don't need a restart, just a browser refresh). The droplet's `/var/www/Webapp` is itself a git clone of this same repo — `scp`-ing files directly onto it bypasses git and causes real drift between the droplet's git history and its running files. Always commit+push *before* deploying, never after — prod should never run code that isn't also on `origin/server`. `bash scripts/deploy.sh` does all of it (refuses uncommitted changes, runs the tests on the droplet, restarts only when server code changed, checks health); it needs `DROPLET_KEY` set to the .ppk key path.
 
@@ -59,9 +59,9 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 | `lib/demo-data.js` | Fake data for `/demo` route (read-only preview) |
 | `public/join.html` | New pilot onboarding form |
 | `public/frat-autofill.user.js` | Tampermonkey userscript — autofills Kyle's PRISM SMS flight risk assessments |
-| `lib/swim.js` / `stdds.js` / `tfms.js` / `tfdm.js` (+ `feed-queue.js`) | FAA SWIM feed consumers (SFDPS en-route, STDDS surface/terminal, TFMS flow/route/airport-config, TFDM per-flight runway/phase/delay) — see "FAA SWIM integration" below |
-| `lib/vnas.js` | VATSIM vNAS facility/frequency lookup (real ATC sector → frequency, for the live map's FREQ toggle) — unrelated data source from the FAA SWIM feeds above, see "Real ATC frequency" under "FAA SWIM integration" |
-| `scripts/update-nasr-airports.js` | **Run each FAA 28-day NASR cycle** (next: 2026-11-26): downloads the current cycle's airports (`data/nasr/airports.json`, every US airport's FAA/ICAO IDs, coordinates, timezone) and fixes/navaids/SIDs/STARs/airways (via `build-navdata.js`), with checks that restore the previous files on anything suspicious. Then `node scripts/build-airports.js`, commit, deploy with restart. No tokens/Claude needed. `--dry-run`, `--airports-only`, `--force` |
+| `lib/swim.js` / `stdds.js` / `tfms.js` / `tfdm.js` (+ `feed-queue.js`) | FAA SWIM feed consumers (SFDPS en-route, STDDS surface/terminal, TFMS flow/route/airport-config, TFDM per-flight runway/phase/delay) (docs/live-tracking.md) |
+| `lib/vnas.js` | VATSIM vNAS facility/frequency lookup (real ATC sector → frequency, for the live map's FREQ toggle) (docs/live-tracking.md) |
+| `scripts/update-nasr-airports.js` | **Run each FAA 28-day NASR cycle** (next: 2026-11-26): refreshes airports and navdata, then `node scripts/build-airports.js`, commit, deploy with restart. Steps and flags: docs/live-tracking.md "Airport data" |
 | `lib/navdata.js` / `scripts/build-navdata.js` | FAA NASR data resolution (fixes/navaids/SID/STAR/airways) for the live-map route display, and the script that builds `data/nasr/*.json` from raw NASR CSVs |
 
 ## Database schema
@@ -88,7 +88,7 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 
 **Critical:** personal and commute flights are `type='flight'` with `trip='PERSONAL'` or `trip='COMMUTE'` and `is_manual=1`. They are **not** a separate type. This means they land in the `flights` array in `buildGroundPeriods`.
 
-`auto_leg_key`/`auto_leg_edited`/`auto_leg_complete` are NetJets-manual-tracking-specific — see that section below.
+`auto_leg_key`/`auto_leg_edited`/`auto_leg_complete` are NetJets-manual-tracking-specific — see docs/netjets.md.
 
 **Times:** stored as local airport time, no timezone: `2026-05-26T13:30:00`
 - In the **browser**: `new Date('2026-05-26T13:30:00')` → local browser time ✓
@@ -96,56 +96,11 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 - Exception: Kyle's Schedaero segments and NetJets auto-created legs are stored in real UTC (`...Z` suffix) — `pilotUsesUtc(k)` auto-detects this per pilot.
 
 ### Other tables (added over time, see `db.js` for authoritative schema)
-`friend_requests`, `intel_votes`, `flight_log`, `pilot_base_history`, `pilot_duty_rotation`, `pilot_duty_rotation_seam`, `pilot_tour_tail`, `pilot_cc_schedule_day`, `pilot_tour_reminder_sent`, `notifications` — each described in context in the relevant section below.
+`friend_requests`, `intel_votes`, `flight_log`, `pilot_base_history`, `pilot_duty_rotation(_seam)`, `pilot_tour_tail`, `pilot_cc_schedule_day`, `pilot_tour_reminder_sent`, `notifications`, `usage_events`: described in the topic docs.
 
-## File map continued — large module notes
+## Moved out of this file
 
-- `swim.js`/`stdds.js`/`tfms.js`/`tfdm.js`/`vnas.js`/`navdata.js` are all read fresh when debugging live-tracking issues; none of their internals are duplicated here — check the module directly.
-- `server.js` is large; use Grep for function names rather than reading sequentially. Frontend functions: Grep `frontend/src/`.
-
-## Key constants in the frontend (`frontend/src/core/` and nearby)
-
-```js
-PILOT_KEYS / VALID_PILOTS   // same array ref; starts EMPTY for a real session, populated
-                             // entirely by _syncPilotRoster() from /api/pilots-directory
-                             // (demo mode still starts with its 4 fake fixture pilots)
-
-PILOT_HOME   // { [key]: homeAirport } — populated from DB by _syncPilotRoster()
-             // (data.home_airport || PILOT_HOME[key]) is the safe pattern
-
-pilotsCache  // { [pilotKey]: apiResponse } — populated lazily; persists for session
-             // NOT cleared on Refresh button — only on page reload or upload
-
-METRO_GROUPS // airport → metro key (LGA/EWR/JFK/TEB → 'nyc', SUS/STL → 'stl', etc.)
-LAYOVER_MS   // 5 * 3600000 — threshold for a "real" layover vs transiting
-PILOT_HOME_AIRPORTS // kyle: ['SUS','STL'] — Kyle's dual home-metro exception; everyone
-                     // else has exactly one. Deliberately kept hardcoded (schema has no
-                     // second-home-airport column), not the override anti-pattern.
-```
-
-## Identity system
-
-```js
-myPilot   // pilot_key of the logged-in pilot, or null
-myViewer  // key of view-only user, or null
-// Admin: myPilot === null && myViewer === null
-```
-
-`getCrewVisible()` → array of visible pilot keys: `visiblePilotKeys()` (self + friends, or everyone for admin/viewer) minus whatever's in `_hiddenCrew`. Default is **visible** — see "Friends system" below.
-`_buildCrewVisibilityUI()` → builds "Your Crew" toggles; runs for admin/viewer/demo only now (real pilots get the same toggle inline in the Friends panel — see below).
-
-## Pilot roster (prod)
-
-| Key | Name | Base | Home |
-|---|---|---|---|
-| kyle | Kyle Kaestner | KSUS | SUS (corporate, Part 91/135, SpiritJets/Schedaero) |
-| adam | Adam Burke | LGA | TUL (SkyWest regional) |
-| sam | Sam Byrne | LGA | STL (SkyWest regional) |
-| logan | Logan Hine | SFO | PHX (SkyWest regional) |
-| drew | Drew Sinelli | STL | STL (SkyWest regional) |
-| mack | Mack Kraus | DFW | DFW (NetJets, manual tracking — see below) |
-
-Additional pilots can join via `/join`. Every pilot's `home_airport`, `base`, `parser_type`, `airline_code`, `role`, and `color` come from the DB (`pilots` table) and are loaded into `PILOT_KEYS`/etc by `_syncPilotRoster()` uniformly — see "Pilot roster is fully DB-driven" below.
+Pilot roster table: docs/backend-admin.md "Pilot roster (prod)". Frontend globals (`PILOT_KEYS`, `PILOT_HOME`, `pilotsCache`, `METRO_GROUPS`, `LAYOVER_MS`, `PILOT_HOME_AIRPORTS`) and identity (`myPilot`/`myViewer`, admin = both null, `getCrewVisible()`): docs/frontend.md "Core state and identity". Feed modules (`swim.js`, `tfms.js`...): read the module itself.
 
 ## `flightLocalDate` / `flightUTCTime` — when to use each
 
