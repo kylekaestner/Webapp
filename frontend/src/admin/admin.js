@@ -173,12 +173,18 @@ async function openAdminPanel(tab = 'users') {
                     : escapeHtml(`${u.pilot_key} · base ${u.base || '—'}${u.home_airport && !sameApt(u.home_airport, u.base) ? ` · home ${u.home_airport}` : ''} · ${u.parser_type || 'other'}`);
                 let warnCount = 0;
                 try { warnCount = u.parser_warnings ? JSON.parse(u.parser_warnings).length : 0; } catch { warnCount = 0; }
+                // Last schedule upload, for pilots who upload by hand (ICS, Schedaero and NetJets 7&7 sync or need none).
+                const syncs = /^ics|^schedaero$/.test(u.parser_type || '') || (u.parser_type === 'manual_netjets' && !u.last_upload);
+                const lastUp = u.last_upload ? new Date(u.last_upload.replace(' ', 'T') + 'Z') : null;
+                const upDays = lastUp ? Math.floor((Date.now() - lastUp) / 86400000) : null;
+                const upLine = isViewer || syncs ? '' : `<div class="text-[11px] font-bold ${upDays == null || upDays > 35 ? 'text-amber-400' : 'text-zinc-500'}">Last upload: ${lastUp ? lastUp.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: lastUp.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ` (${upDays}d ago)` : 'never'}</div>`;
                 return `<div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 hover:border-zinc-700 transition-colors" style="${isViewer ? 'border-color:#166534' : ''}">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shrink-0" style="background:${color}22;color:${color}">${initials}</div>
                         <div class="min-w-0">
                             <div class="text-base font-black text-white truncate">${escapeHtml(u.name)}</div>
                             <div class="text-[11px] text-zinc-500 font-bold truncate">${subtext}</div>
+                            ${upLine}
                         </div>
                     </div>
                     ${warnCount ? `<button onclick="showParserWarnings('${u.pilot_key}')" class="w-full flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-950/40 border border-amber-800/50 text-amber-400 text-[11px] font-bold text-left hover:bg-amber-950/60 transition-colors">

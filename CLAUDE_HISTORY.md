@@ -578,3 +578,7 @@ Drew's 12/7 showed RIC->EWR (GJS4398) and EWR->RIC (GJS4414) twice: the schedule
 ## After-midnight arrivals read as turns (2026-12-08)
 
 Drew's ORD->RIC landed 00:45 local on 12/7 and his next leg left RIC that afternoon (scheduled 14:20, flew 20:32). Every Turn/Overnight label compared calendar dates, so the same date made it a "Turn" with no overnight time. `_groundSpansNight()` now also counts 8+ h on the ground across 04:00 local as a night. Kyle asked that red-eye style sits not become overnights, hence the 8 h floor (land 01:00, out 05:00 stays a turn). The here-now pin's Layover/Overnight uses it too.
+
+## Last month re-synced, last upload, deploy script (2026-12-09)
+
+Kyle's March 2026 sat incomplete for 9 months because the Schedaero sync never looks back, so every sync now covers last month too, and a past month that comes back empty is kept. The Admin Panel's user cards show each hand-uploading pilot's last upload (Adam's December was missing; the in-app reminder only shows when someone opens the app, and push needs HTTPS). `scripts/deploy.sh` replaces the push/pull/test/restart commands written out each time.

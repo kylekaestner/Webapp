@@ -47,3 +47,11 @@ test('a different origin or flight number never matches', () => {
     assert.equal(rowFor.size, 0);
     assert.equal(supersededIds.size, 0);
 });
+
+test('a Schedaero sync always re-reads last month (Kyle March 2026 sat incomplete)', () => {
+    const { schedaeroSyncMonths } = server;
+    const now = new Date(2026, 11, 9); // Dec 9 2026
+    const m = schedaeroSyncMonths({ monthsBack: '0', monthsAhead: '6' }, now).map(x => `${x.year}-${x.month}`);
+    assert.deepEqual(m, ['2026-11', '2026-12', '2027-1', '2027-2', '2027-3', '2027-4', '2027-5']);
+    assert.equal(schedaeroSyncMonths({ monthsBack: '2' }, now)[0].month, 10);
+});

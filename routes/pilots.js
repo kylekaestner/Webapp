@@ -5,7 +5,7 @@ module.exports = function register(app, deps) {
         getDB, _resolvePilotToken, _canViewPilot, getParserForPilot, requireCanViewPilot, _airportCities,
         upload, _handlePilotUpload, norm3Airport, cleanText, cleanAirport, _computeSeamWindow,
         ejaFlightNumber, _closeOutTourLegs, generateToken, requireAdmin, syncPilotICS, requireKyle,
-        isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, SCHEDAERO_SAVED,
+        isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, SCHEDAERO_SAVED, schedaeroSyncMonths,
     } = deps;
 
 // Admin-only: full pilot rows including the login token (used by the admin panel to show/copy
@@ -16,7 +16,9 @@ app.get('/api/pilots', (req, res) => {
     _resolvePilotToken(req.query.token, db, (status, msg, callerKey) => {
         if (status) return res.status(status).json({ error: msg });
         if (callerKey !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-        db.all(`SELECT * FROM pilots WHERE pilot_key != 'admin' ORDER BY name`, (err, rows) => {
+        // last_upload: the pilot's last schedule upload (file or NetJets CC text), from usage_events. Synced pilots have none.
+        db.all(`SELECT p.*, (SELECT MAX(created_at) FROM usage_events u WHERE u.pilot_key = p.pilot_key AND u.event IN ('upload:schedule','upload:cc-schedule')) AS last_upload
+                FROM pilots p WHERE p.pilot_key != 'admin' ORDER BY p.name`, (err, rows) => {
             if (err) {
                 return res.status(500).json({ error: err.message });
             }
@@ -1073,13 +1075,7 @@ app.post('/api/pilots/kyle/quick-sync-schedaero', requireKyle, async (req, res) 
             return res.status(400).json({ error: 'Incomplete saved credentials.' });
         }
         const now = new Date();
-        const months = [];
-        const back  = parseInt(creds.monthsBack)  || 0;
-        const ahead = parseInt(creds.monthsAhead) || 3;
-        for (let i = -back; i < ahead; i++) {
-            const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-            months.push({ month: d.getMonth() + 1, year: d.getFullYear() });
-        }
+        const months = schedaeroSyncMonths(creds, now);
         db.get('SELECT id FROM pilots WHERE pilot_key=?', ['kyle'], async (err2, pilot) => {
             if (err2 || !pilot) return res.status(500).json({ error: 'Pilot not found' });
             let totalAdded = 0;

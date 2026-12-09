@@ -61,7 +61,11 @@ Kyle's company ON/OFF, open-trip and flying-balance calendar (built from the Sch
 
 - **Password**: set in the calendar's own `router.js` on the droplet (`CREW_CALENDAR_PASSWORD` overrides); Kyle has it. Never write it into this repo. Signing in sets an HttpOnly `crewcal` cookie for 30 days, a keyed hash of the password, so changing it signs everyone out. 5 wrong tries lock that IP out for 15 minutes (in memory, cleared by a restart). Pages are `no-store` and `noindex`. The droplet is plain http, so the password crosses the network unencrypted.
 - **Refresh** (`POST /crew-calendar/refresh`, signed in, one at a time): `fetch.js` pulls 3 days back (late flight-time changes) through a month ahead (2-3 weekly 30-day requests, from the Monday on or before 3 days ago; the merge lets the newest fetch win, so older files only fill days outside that window) using CrewSync's Schedaero session (`SCHEDAERO_COOKIE`/`SCHEDAERO_API_TOKEN`, read from the environment CrewSync passes it, else straight from `/var/www/Webapp/.env`; if it's expired, sync once from CrewSync), then the build scripts run as child processes. About 20-30 s.
-- **Updating its code**: edit in `E:schedaero-export`, copy the changed files to `/var/www/crew-calendar` (pscp), restart pm2 only if `router.js` changed. It isn't in git; this repo only has the mount.
+- **Look up** (`POST /crew-calendar/lookup {date}`): downloads the 30 days from the Monday on or before a date (`FETCH_DATES` for fetch.js) and rebuilds, for dates past Refresh's 90 days. Open trips then reaches the picked Who's on date.
+- **New & changed trips**: each build compares trips that haven't ended with the previous build (`trip-snapshot.json`) and logs new, changed (aircraft, crew, route, dates/times) and removed trips to `trip-changes.json`, kept 7 days. Your initials (default KDK) highlight your own.
+- **Fleet history**: block hours by month and year per fleet, busiest months, and trips to an airport, from `history-data.json` (`GET /crew-calendar/history.json`, loaded when the section opens). That file is built on Kyle's PC by `build-history.js` from the saved history (`E:\schedaero-export\history`, mid-2023 on, kept off the droplet) and copied up; legs after it come from the calendar's own data.
+- **New crew codes**: Roster lists codes that started flying in the last 60 days with no name yet (`newCodes`).
+- **Updating its code**: edit in `E:schedaero-export`, then `bash tools/deploy-calendar.sh` (`--history` to also copy history-data.json): copies files that differ, rebuilds, restarts pm2 if `router.js` changed. It isn't in git; this repo only has the mount. `tools/peek.sh <date> [filter]` prints any 30-day Schedaero window without saving it.
 
 ## API endpoints (server.js)
 
@@ -115,7 +119,7 @@ GET  /api/pilots/:key/here-now            debug: HERE-NOW priority-chain reimple
 
 Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard/Friends/Intel tab switcher (`switchAdminTab()`).
 
-**Users tab**: `loadAdminUsers()` → `/api/pilots` → `renderAdminUserList()` as a responsive card grid, search box (`#admin-user-search` → `filterAdminUsers()`).
+**Users tab**: `loadAdminUsers()` → `/api/pilots` → `renderAdminUserList()` as a responsive card grid, search box (`#admin-user-search` → `filterAdminUsers()`). Each pilot who uploads by hand shows "Last upload: <date> (Nd ago)", amber after 35 days or never (`last_upload` = latest `upload:schedule`/`upload:cc-schedule` in `usage_events`). Synced pilots (ICS, Schedaero, NetJets 7&7 with no uploads) show none. No reminders are sent: push needs HTTPS, which the droplet doesn't have.
 
 **Dashboard tab**: `/api/admin/stats` plus `/api/admin/attention` (admin only), fetched together. The three sections at the top come from `/api/admin/attention` (`_renderAdminOps()`). If that request fails, the rest of the dashboard still shows.
 - **Needs Attention**:

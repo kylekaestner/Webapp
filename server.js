@@ -877,7 +877,24 @@ async function fetchSchedaeroMonth(cookie, schedaeroUrl, apiToken, month, year) 
     return parseSchedaeroData(json.data || json, month, year);
 }
 
+// The months a Schedaero sync covers: always last month (trips change after they're flown, and a month that has
+// passed was never read again: Kyle's March 2026 sat incomplete for 9 months), plus SCHEDAERO_MONTHS_BACK more,
+// through SCHEDAERO_MONTHS_AHEAD (default 3) starting with this month.
+function schedaeroSyncMonths(creds, now = new Date()) {
+    const back  = Math.max(1, parseInt(creds.monthsBack) || 0);
+    const ahead = parseInt(creds.monthsAhead) || 3;
+    const months = [];
+    for (let i = -back; i < ahead; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        months.push({ month: d.getMonth() + 1, year: d.getFullYear() });
+    }
+    return months;
+}
+
 function importSchedaeroEvents(db, pilotId, events, month, year) {
+    // A past month coming back empty is a hiccup, not a month with nothing in it: keep what's saved.
+    const now = new Date();
+    if (!events.length && (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1))) return Promise.resolve(0);
     return new Promise((resolve, reject) => {
         const startDate = `${year}-${String(month).padStart(2,'0')}-01T00:00:00`;
         const lastDay   = new Date(year, month, 0).getDate();
@@ -1244,7 +1261,7 @@ function logEvent(pilotKey, event) {
 
 
 // Endpoints (routes/). Registered here, after everything they use exists; same-prefix routes keep their order.
-require('./routes/pilots')(app, { SCHEDAERO_SAVED, getDB, _resolvePilotToken, _canViewPilot, getParserForPilot, requireCanViewPilot, _airportCities, upload, _handlePilotUpload, norm3Airport, cleanText, cleanAirport, _computeSeamWindow, ejaFlightNumber, _closeOutTourLegs, generateToken, requireAdmin, syncPilotICS, requireKyle, isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds });
+require('./routes/pilots')(app, { SCHEDAERO_SAVED, getDB, _resolvePilotToken, _canViewPilot, getParserForPilot, requireCanViewPilot, _airportCities, upload, _handlePilotUpload, norm3Airport, cleanText, cleanAirport, _computeSeamWindow, ejaFlightNumber, _closeOutTourLegs, generateToken, requireAdmin, syncPilotICS, requireKyle, isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, schedaeroSyncMonths });
 require('./routes/social')(app, { maskedSchedaeroCreds, getDB, _resolvePilotToken, _getFriendsData, VIEWER_PENDING_LIMIT, _unhideFromEachOther, _notifyPilot, pushToAll, requireKyle, getSchedaeroCreds, isSchedaeroUrl, saveSchedaeroCreds, requireSettingsAccess, _resolveIntelAuthor, WRAPPED_OPENS, WRAPPED_PREVIEW, _wrappedAll, wrappedCrossings, _wrappedHelpers, _airportCities, wrappedPercentiles, _shareLinkOwner, _shareLinkJson, cleanText, SHARE_LINK_LIMIT, generateToken, logEvent });
 require('./routes/admin')(app, { getDB, _resolvePilotToken, _getFriendsData, _unhideFromEachOther, _notifyPilot, express, _stuckDueSnapshot, tfms, netjets, _getOnDutyNetjetsPilots, tfdm, _liveCache, rosterPwOk, ROSTER_COOKIE, rosterAuth, cleanText, generateToken, rosterCookieOk, path, ejaFlightNumber, norm3Airport, _tfmsLegCancelled, _tfmsLegArrived, _tfmsLegFlown, _lookupTzForAirport, resolveNetjetsLegsForDisplay, _tfmsOnlyFlownLegs, _collapseSameDepartureLegs, localTZToUTC, _njLegFor, _njLegDone, _njFlyingLeg, _njHiddenReason, PORT, escHtml, upload, requireAdmin, _netjetsTourStartServer, getSchedaeroStatus: () => _schedaeroStatus, swim, stdds, fs, _errorTimes });
 require('./routes/live')(app, { express, _resolvePilotToken, getDB, _earlyLandings, sameAirport, isParked, parkedForLeg, _liveCache, tfms, tfdm, _everAirborneOrigin, _parkedOrigin, _njLegFor, NJ_CALLSIGN_RE, legOverFrom, _tfmsLegFlown, _everAirborneCallsigns, airborneForLeg, _njLegDone, _njFlyingLeg, _njLegGate, swim, unparkIfNewLeg, stdds, matchesExpectedOrigin, unpark, markAirborne, norm3Airport, ADSB_CACHE_TTL, LIVE_TTL, fetchLivePosition, _callsignToHex, _posTrail, _flightState, processPositionUpdate, _trailSeedPromise, _swimTrailBackfilled, fetchAdsbPosition, _airportCities, _aptCoords });
@@ -1319,9 +1336,6 @@ async function autoSyncKyleSchedaero() {
     const db = getDB();
     const creds = getSchedaeroCreds();
     if (!creds.cookie || !creds.url || !creds.apiToken) return;
-    const now = new Date();
-    const back  = parseInt(creds.monthsBack)  || 0;
-    const ahead = parseInt(creds.monthsAhead) || 3;
     const pilot = await new Promise((resolve, reject) => {
         db.get('SELECT id FROM pilots WHERE pilot_key=?', ['kyle'], (err, row) => {
             if (err) return reject(err); resolve(row);
@@ -1329,11 +1343,10 @@ async function autoSyncKyleSchedaero() {
     });
     if (!pilot) return;
     let totalAdded = 0;
-    for (let i = -back; i < ahead; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    for (const { month, year } of schedaeroSyncMonths(creds)) {
         try {
-            const events = await fetchSchedaeroMonth(creds.cookie, creds.url, creds.apiToken, d.getMonth() + 1, d.getFullYear());
-            totalAdded += await importSchedaeroEvents(db, pilot.id, events, d.getMonth() + 1, d.getFullYear());
+            const events = await fetchSchedaeroMonth(creds.cookie, creds.url, creds.apiToken, month, year);
+            totalAdded += await importSchedaeroEvents(db, pilot.id, events, month, year);
         } catch (e) {
             console.error(`[auto-sync] kyle (Schedaero) failed:`, e.message);
             _schedaeroStatus = { ok: false, at: Date.now(), msg: e.message };
@@ -1409,7 +1422,7 @@ if (TEST) module.exports = {
     norm3Airport, sameAirport, aptKey,
     parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS,
     parseCSV, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,
-    normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES, _matchSyncedSegments,
+    normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES, _matchSyncedSegments, schedaeroSyncMonths,
     unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
     _njDepartedMs, _tfmsLegFlown, _tfmsLegFlownNear, _tfmsLegCancelled, _tfmsPlanFor,
     _netjetsTailElsewhere, _netjetsUpcomingChain, _tfmsOnlyFlownLegs, _findExistingNetjetsLeg, _njChainStart,
