@@ -228,8 +228,10 @@ function parseSchedaeroData(data, filterMonth, filterYear) {
                 const dateStr = d.toISOString().substring(0, 10);
                 events.push({ type: 'vacation', departureTime: `${dateStr}T00:00:00` });
             }
-        } else if (/^(OFD|OFFICE|FH|FHOL|FLOATING)\b/.test(text) || text.startsWith('SOFT')) {
-            // Office days count as training, and a floating holiday as vacation. A soft day is a tentative day off around peak travel:
+        } else if (/^(OFD|OFFICE|TRNG|TRAV|FH|FHOL|FLOATING)\b/.test(text) || text.startsWith('SOFT')) {
+            // Office days, training (TRNG) and training travel (TRAV) count as training, and a floating holiday as
+            // vacation. TRNG/TRAV were dropped until 12/9: Kyle's March 2026 (indoc, CTS, Hawker Initial at FSI ICT)
+            // came in as its 4 days off only. A soft day is a tentative day off around peak travel:
             // Schedaero itself turns it into HARD or a work day by 5PM the day before, so the next
             // sync replaces it and nothing here has to convert it. Same end-exclusive span as VAC,
             // but always at least the start day.
@@ -247,7 +249,15 @@ function parseSchedaeroData(data, filterMonth, filterYear) {
         }
     }
 
-    return events;
+    // Overlapping entries (a TRAV day inside a TRNG span) would make two rows for one day: keep one per type + date.
+    const seenDay = new Set();
+    return events.filter(e => {
+        if (e.type === 'flight') return true;
+        const k = e.type + '|' + e.departureTime;
+        if (seenDay.has(k)) return false;
+        seenDay.add(k);
+        return true;
+    });
 }
 
 // Airport database and code helpers (airports.js)

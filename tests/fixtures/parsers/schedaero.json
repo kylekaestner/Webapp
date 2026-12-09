@@ -3,18 +3,75 @@
     "crew": [
       {
         "segments": [
-          { "departureAirport": "KSUS", "arrivalAirport": "KTEB", "departureTime": "2027-03-10T14:00:00", "arrivalTime": "2027-03-10T16:10:00", "aircraftDescription": "N9876Z", "tripName": "ZZ100" },
-          { "departureAirport": "KTEB", "arrivalAirport": "KPBI", "departureTime": "2027-03-11T13:00:00Z", "aircraftDescription": "N12Z", "tripName": null },
-          { "departureAirport": "KPBI", "arrivalAirport": "KSUS", "departureTime": "2027-04-02T15:00:00", "arrivalTime": "2027-04-02T18:00:00", "aircraftDescription": "N9876Z", "tripName": "ZZ101" },
-          { "departureAirport": "", "arrivalAirport": "KSUS", "departureTime": "2027-03-12T15:00:00" }
+          {
+            "departureAirport": "KSUS",
+            "arrivalAirport": "KTEB",
+            "departureTime": "2027-03-10T14:00:00",
+            "arrivalTime": "2027-03-10T16:10:00",
+            "aircraftDescription": "N9876Z",
+            "tripName": "ZZ100"
+          },
+          {
+            "departureAirport": "KTEB",
+            "arrivalAirport": "KPBI",
+            "departureTime": "2027-03-11T13:00:00Z",
+            "aircraftDescription": "N12Z",
+            "tripName": null
+          },
+          {
+            "departureAirport": "KPBI",
+            "arrivalAirport": "KSUS",
+            "departureTime": "2027-04-02T15:00:00",
+            "arrivalTime": "2027-04-02T18:00:00",
+            "aircraftDescription": "N9876Z",
+            "tripName": "ZZ101"
+          },
+          {
+            "departureAirport": "",
+            "arrivalAirport": "KSUS",
+            "departureTime": "2027-03-12T15:00:00"
+          }
         ],
         "events": [
-          { "text": "HARD", "startDate": "2027-03-15T05:00:00" },
-          { "text": "Vacation", "startDate": "2027-03-20T00:00:00", "endDate": "2027-03-23T00:00:00" },
-          { "text": "OFD", "startDate": "2027-03-25T00:00:00", "endDate": "2027-03-25T00:00:00" },
-          { "text": "FH", "startDate": "2027-03-26T00:00:00" },
-          { "text": "SOFT", "startDate": "2027-03-27T00:00:00", "endDate": "2027-03-29T00:00:00" },
-          { "text": "Birthday", "startDate": "2027-03-30T00:00:00" }
+          {
+            "text": "HARD",
+            "startDate": "2027-03-15T05:00:00"
+          },
+          {
+            "text": "Vacation",
+            "startDate": "2027-03-20T00:00:00",
+            "endDate": "2027-03-23T00:00:00"
+          },
+          {
+            "text": "OFD",
+            "startDate": "2027-03-25T00:00:00",
+            "endDate": "2027-03-25T00:00:00"
+          },
+          {
+            "text": "FH",
+            "startDate": "2027-03-26T00:00:00"
+          },
+          {
+            "text": "SOFT",
+            "startDate": "2027-03-27T00:00:00",
+            "endDate": "2027-03-29T00:00:00"
+          },
+          {
+            "text": "Birthday",
+            "startDate": "2027-03-30T00:00:00"
+          },
+          {
+            "text": "TRNG",
+            "startDate": "2027-03-09T12:00:00",
+            "endDate": "2027-03-11T02:00:00",
+            "notes": "Initial (made up)"
+          },
+          {
+            "text": "TRAV",
+            "startDate": "2027-03-08T12:00:00",
+            "endDate": "2027-03-09T02:00:00",
+            "notes": ""
+          }
         ]
       }
     ]
