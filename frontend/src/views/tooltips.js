@@ -32,6 +32,21 @@
             }
             return next?.departureAirport === airport ? next : null;
         }
+        // Does the time on the ground at apt, from arrStr to depStr, include a night? The day rolls over at 04:00
+        // local here, not midnight: Drew landed RIC at 00:45 on 12/7 and left that afternoon, the same calendar
+        // date, so it read as a turn with no overnight time. Only with 8+ h on the ground, though: red-eye style
+        // sits (land 01:00, out again 05:00) stay turns. Different calendar dates count as before.
+        // Strings are stored local (no Z) or UTC (Z).
+        const NIGHT_ROLLOVER_MS = 4 * 3600000, NIGHT_MIN_GROUND_MS = 8 * 3600000;
+        function _groundSpansNight(arrStr, depStr, apt) {
+            if (!arrStr || !depStr) return false;
+            if (flightLocalDate(arrStr, apt) !== flightLocalDate(depStr, apt)) return true;
+            const ms = str => Date.parse(/[zZ]$/.test(str) ? str : str.slice(0, 19) + 'Z');
+            const a = ms(arrStr), d = ms(depStr);
+            if (isNaN(a) || isNaN(d) || d - a < NIGHT_MIN_GROUND_MS) return false;
+            const back = (str, t) => { const iso = new Date(t - NIGHT_ROLLOVER_MS).toISOString(); return /[zZ]$/.test(str) ? iso : iso.slice(0, 19); };
+            return flightLocalDate(back(arrStr, a), apt) !== flightLocalDate(back(depStr, d), apt);
+        }
         function layoverLabel(groundMins, atHome, sameDay) {
             if (groundMins <= 0) return '';
             if (atHome) return sameDay ? `Turn ${formatDurationMinutes(groundMins)}` : '';
@@ -56,7 +71,7 @@
                             if (nextLeg) {
                                 const groundMins = (new Date(nextLeg.departureTime) - new Date(arr)) / 60000;
                                 const atHome = isHomeOrBaseAt(arrApt, currentPilot, arr);
-                                const sameDay = flightLocalDate(arr, arrApt) === flightLocalDate(nextLeg.departureTime, arrApt);
+                                const sameDay = !_groundSpansNight(arr, nextLeg.departureTime, arrApt);
                                 layoverText = layoverLabel(groundMins, atHome, sameDay);
                             }
                         }
@@ -147,7 +162,7 @@
                             if (nextLeg) {
                                 const gm = (new Date(nextLeg.departureTime) - new Date(arrTime)) / 60000;
                                 const atHome = isHomeOrBaseAt(arrApt, currentPilot, arrTime);
-                                const sameDay = flightLocalDate(arrTime, arrApt) === flightLocalDate(nextLeg.departureTime, arrApt);
+                                const sameDay = !_groundSpansNight(arrTime, nextLeg.departureTime, arrApt);
                                 layoverText = layoverLabel(gm, atHome, sameDay);
                             }
                         }

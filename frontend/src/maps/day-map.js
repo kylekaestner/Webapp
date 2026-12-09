@@ -351,7 +351,7 @@
                 !atBase || (nextDepUTC - lastArrUTC) < 18 * 60 * 60 * 1000
             );
             if (midTrip) {
-                const sameLocalDay = flightLocalDate(lastArrivalTimeStr, lastArrivalAptStr) === flightLocalDate(nextDepFromHere.departureTime, nextDepFromHere.departureAirport);
+                const sameLocalDay = !_groundSpansNight(lastArrivalTimeStr, nextDepFromHere.departureTime, lastArrivalAptStr);
                 return { code: lastArrival, label: sameLocalDay ? 'Layover' : 'Overnight' };
             }
 

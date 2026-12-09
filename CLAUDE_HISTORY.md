@@ -574,3 +574,7 @@ Later that night (05:17Z) Drew's pin still showed IAD while GJS4422 RIC->IAD sat
 ## Synced legs duplicated when the feed switched to actual times (2026-12-08)
 
 Drew's 12/7 showed RIC->EWR (GJS4398) and EWR->RIC (GJS4414) twice: the scheduled rows (19:20Z, 22:18Z) and new rows at the actual times (01:32Z, 03:28Z on 12/8). syncPilotICS already updated a retimed leg in place, but its fallback matched flight number + origin + the departure's UTC date, and a 6 h delay crossed midnight UTC. The new rows were inserted and the old ones kept, since stale cleanup never deletes past rows. RIC->IAD (GJS4422) stayed one row because its old and new times fell on the same UTC date. Now `_matchSyncedSegments()` matches within 12 h, nearest first, and deletes duplicates an earlier sync left behind (an unmatched past row with the same number and origin within 12 h of an incoming flight), so the next sync removes Drew's two extra rows.
+
+## After-midnight arrivals read as turns (2026-12-08)
+
+Drew's ORD->RIC landed 00:45 local on 12/7 and his next leg left RIC that afternoon (scheduled 14:20, flew 20:32). Every Turn/Overnight label compared calendar dates, so the same date made it a "Turn" with no overnight time. `_groundSpansNight()` now also counts 8+ h on the ground across 04:00 local as a night. Kyle asked that red-eye style sits not become overnights, hence the 8 h floor (land 01:00, out 05:00 stays a turn). The here-now pin's Layover/Overnight uses it too.

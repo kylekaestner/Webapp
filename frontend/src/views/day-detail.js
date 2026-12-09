@@ -147,7 +147,7 @@
                 if (nextFromGrnd) {
                     const gm = (new Date(nextFromGrnd.departureTime) - new Date(g.arrivalTime)) / 60000;
                     const atHome = isHomeOrBaseAt(g.arrivalAirport, currentPilot, g.arrivalTime);
-                    const sameDay = flightLocalDate(g.arrivalTime, g.arrivalAirport) === flightLocalDate(nextFromGrnd.departureTime, g.arrivalAirport);
+                    const sameDay = !_groundSpansNight(g.arrivalTime, nextFromGrnd.departureTime, g.arrivalAirport);
                     const lbl = layoverLabel(gm, atHome, sameDay);
                     if (lbl) grndLayover = `<div class="text-amber-300 text-xs font-semibold mt-1">${lbl}</div>`;
                 }
@@ -193,7 +193,7 @@
                     if (nextLeg) {
                         const gm = (new Date(nextLeg.departureTime) - new Date(f.arrivalTime)) / 60000;
                         const atHome = isHomeOrBaseAt(arr, currentPilot, f.arrivalTime);
-                        const sameDay = flightLocalDate(f.arrivalTime, arr) === flightLocalDate(nextLeg.departureTime, arr);
+                        const sameDay = !_groundSpansNight(f.arrivalTime, nextLeg.departureTime, arr);
                         const lbl = layoverLabel(gm, atHome, sameDay);
                         if (lbl) groundBadge = `<div class="text-amber-300 text-xs font-semibold mt-1">${lbl}</div>`;
                     }

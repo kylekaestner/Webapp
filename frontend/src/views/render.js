@@ -187,7 +187,7 @@
                             if (gNext) {
                                 const gm = (new Date(gNext.departureTime) - new Date(f.arrivalTime)) / 60000;
                                 const atHome = isHomeOrBaseAt(f.arrivalAirport, currentPilot, f.arrivalTime);
-                                const sameDay = flightLocalDate(f.arrivalTime, f.arrivalAirport) === flightLocalDate(gNext.departureTime, f.arrivalAirport);
+                                const sameDay = !_groundSpansNight(f.arrivalTime, gNext.departureTime, f.arrivalAirport);
                                 gOvr = layoverLabel(gm, atHome, sameDay);
                             }
                             html += `<div class="rounded-lg px-2 py-[4px] ground-item" data-dep-apt="${f.departureAirport||''}" data-arr-apt="${f.arrivalAirport||''}" data-dep-time="${f.departureTime||''}" data-arr-time="${f.arrivalTime||''}" data-flight="${gCode}" style="font-size:9px;font-weight:700;color:#52525b;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)">
@@ -237,7 +237,7 @@
                             if (nextLeg) {
                                 const groundMins = (new Date(nextLeg.departureTime) - new Date(arrAttr)) / 60000;
                                 const atHome = isHomeOrBaseAt(arrApt, currentPilot, arrAttr);
-                                const sameDay = flightLocalDate(arrAttr, arrApt) === flightLocalDate(nextLeg.departureTime, arrApt);
+                                const sameDay = !_groundSpansNight(arrAttr, nextLeg.departureTime, arrApt);
                                 const lbl = layoverLabel(groundMins, atHome, sameDay);
                                 if (lbl) groundLine = `<div style="color:#fcd34d;font-size:10px;font-weight:700;margin-top:2px">${lbl}</div>`;
                             }
@@ -492,7 +492,7 @@
                                 if (nextFromGrnd) {
                                     const gm = (new Date(nextFromGrnd.departureTime) - new Date(g.arrivalTime)) / 60000;
                                     const atHome = isHomeOrBaseAt(g.arrivalAirport, currentPilot, g.arrivalTime);
-                                    const sameDay = flightLocalDate(g.arrivalTime, g.arrivalAirport) === flightLocalDate(nextFromGrnd.departureTime, g.arrivalAirport);
+                                    const sameDay = !_groundSpansNight(g.arrivalTime, nextFromGrnd.departureTime, g.arrivalAirport);
                                     const lbl = layoverLabel(gm, atHome, sameDay);
                                     if (lbl) grndLayover = `<span class="text-amber-400 font-semibold ml-2 text-[10px]">${lbl}</span>`;
                                 }
@@ -541,7 +541,7 @@
                                     if (nextLeg) {
                                         const groundMins = (new Date(nextLeg.departureTime) - new Date(arrAttr)) / 60000;
                                         const atHome = isHomeOrBaseAt(arrApt, currentPilot, arrAttr);
-                                        const sameDay = flightLocalDate(arrAttr, arrApt) === flightLocalDate(nextLeg.departureTime, arrApt);
+                                        const sameDay = !_groundSpansNight(arrAttr, nextLeg.departureTime, arrApt);
                                         layoverText = layoverLabel(groundMins, atHome, sameDay);
                                     }
                                 }
