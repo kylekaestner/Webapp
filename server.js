@@ -659,6 +659,37 @@ function _saveCcScheduleDays(db, pilotId, days, cb) {
 
 
 
+// Which stored row each synced event updates. Exact match first (type + departure time + origin). A flight the
+// feed now lists at another time (scheduled -> actual once it flies, or a retime) matches the stored row with the
+// same flight number and origin departing within 12 h, nearest first, each row used once. This used to require
+// the same UTC date: Drew's GJS4398 RIC->EWR (12/7) was scheduled 19:20Z, flew 01:32Z the next UTC day, and got
+// a second row while the scheduled one stayed (past rows are never deleted as stale), so his day showed both.
+// supersededIds: unmatched flight rows with an incoming flight of the same number and origin within 12 h, i.e.
+// duplicates an earlier sync left behind; they're removed even though they're in the past.
+const SYNC_RETIME_MS = 12 * 3600000;
+function _matchSyncedSegments(existing, events) {
+    const ms = t => { if (!t) return NaN; return Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(t) ? t : t + 'Z'); }; // stored strings of one pilot share a form
+    const exact = new Map();
+    for (const s of existing) exact.set(`${s.type}|${s.departure_time || ''}|${s.departure_airport || ''}`, s.id);
+    const rowFor = new Map(), matchedIds = new Set();
+    for (const ev of events) {
+        const id = exact.get(`${ev.type}|${ev.departureTime || ''}|${ev.departureAirport || ''}`);
+        if (id && !matchedIds.has(id)) { rowFor.set(ev, id); matchedIds.add(id); }
+    }
+    const flights = existing.filter(s => s.type === 'flight' && s.flight_number && s.departure_time);
+    const near = (ev, s) => s.flight_number === ev.flightNumber && (s.departure_airport || '') === (ev.departureAirport || '')
+        && Math.abs(ms(s.departure_time) - ms(ev.departureTime)) <= SYNC_RETIME_MS;
+    for (const ev of events) {
+        if (rowFor.has(ev) || ev.type !== 'flight' || !ev.flightNumber || !ev.departureTime) continue;
+        const best = flights.filter(s => !matchedIds.has(s.id) && near(ev, s))
+            .sort((a, b) => Math.abs(ms(a.departure_time) - ms(ev.departureTime)) - Math.abs(ms(b.departure_time) - ms(ev.departureTime)))[0];
+        if (best) { rowFor.set(ev, best.id); matchedIds.add(best.id); }
+    }
+    const incomingFlights = events.filter(ev => ev.type === 'flight' && ev.flightNumber && ev.departureTime);
+    const supersededIds = new Set(flights.filter(s => !matchedIds.has(s.id) && incomingFlights.some(ev => near(ev, s))).map(s => s.id));
+    return { rowFor, matchedIds, supersededIds };
+}
+
 // Core ICS sync logic — shared by the HTTP endpoint and the auto-sync scheduler
 async function syncPilotICS(pilotKey, urlOverride = null) {
     const db = getDB();
@@ -757,41 +788,12 @@ async function syncPilotICS(pilotKey, urlOverride = null) {
         );
     });
 
-    const existingMap = {};
-    // Fallback match for when a feed updates a flight's departure time after the fact (scheduled
-    // -> actual, once a leg lands and the carrier's system finalizes real block times -- normal,
-    // not an error condition). The exact-key match above would miss it entirely: the incoming
-    // event's new departureTime no longer matches the stored one, so it looked like a brand new
-    // segment -- and since stale-segment cleanup below deliberately only touches FUTURE segments
-    // (never deletes past history), the old scheduled-time row was never removed either, leaving
-    // both the stale scheduled row and the freshly-inserted actual-time row side by side. Keyed by
-    // flight number + departure airport + the *date* portion of departure time only (not the exact
-    // time), so a same-day actual-time update still resolves to the same real-world flight; the
-    // date keeps this from colliding with a later recurrence of the same flight number.
-    const existingByFlightDay = {};
-    existing.forEach(s => {
-        existingMap[`${s.type}|${s.departure_time || ''}|${s.departure_airport || ''}`] = s.id;
-        if (s.type === 'flight' && s.flight_number && s.departure_time) {
-            existingByFlightDay[`${s.flight_number}|${s.departure_airport || ''}|${s.departure_time.slice(0, 10)}`] = s.id;
-        }
-    });
-
-    const incomingKeys = new Set(events.map(ev => `${ev.type}|${ev.departureTime || ''}|${ev.departureAirport || ''}`));
-    const matchedIds = new Set();
-    existing.forEach(s => {
-        const key = `${s.type}|${s.departure_time || ''}|${s.departure_airport || ''}`;
-        if (incomingKeys.has(key)) matchedIds.add(s.id);
-    });
-    // Also protect any existing row the fallback below will update from being swept up as stale.
-    events.forEach(ev => {
-        if (ev.type !== 'flight' || !ev.flightNumber || !ev.departureTime) return;
-        const fallbackId = existingByFlightDay[`${ev.flightNumber}|${ev.departureAirport || ''}|${ev.departureTime.slice(0, 10)}`];
-        if (fallbackId) matchedIds.add(fallbackId);
-    });
+    const { rowFor, matchedIds, supersededIds } = _matchSyncedSegments(existing, events);
 
     const staleIds = existing
-        // A reserve window that has started but not ended can still be replaced by the feed.
-        .filter(s => !matchedIds.has(s.id) && ((s.departure_time || '') >= nowIso || (s.type === 'reserve' && (s.arrival_time || '') >= nowIso)))
+        // A reserve window that has started but not ended can still be replaced by the feed. Past rows stay
+        // (history), except one the feed now lists at a different time (supersededIds).
+        .filter(s => !matchedIds.has(s.id) && (supersededIds.has(s.id) || (s.departure_time || '') >= nowIso || (s.type === 'reserve' && (s.arrival_time || '') >= nowIso)))
         .map(s => s.id);
 
     if (staleIds.length > 0) {
@@ -806,10 +808,7 @@ async function syncPilotICS(pilotKey, urlOverride = null) {
     if (events.length === 0) return { success: true, segmentsAdded: 0, warnings };
 
     await Promise.all(events.map(ev => new Promise((resolve, reject) => {
-        const key = `${ev.type}|${ev.departureTime || ''}|${ev.departureAirport || ''}`;
-        const existingId = existingMap[key] || (ev.type === 'flight' && ev.flightNumber && ev.departureTime
-            ? existingByFlightDay[`${ev.flightNumber}|${ev.departureAirport || ''}|${ev.departureTime.slice(0, 10)}`]
-            : undefined);
+        const existingId = rowFor.get(ev);
         if (existingId) {
             // Includes departure_time/departure_airport now too -- when this row was found via the
             // flight-number/date fallback (not the exact key), those are exactly the fields that
@@ -1400,7 +1399,7 @@ if (TEST) module.exports = {
     norm3Airport, sameAirport, aptKey,
     parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS,
     parseCSV, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,
-    normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES,
+    normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES, _matchSyncedSegments,
     unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
     _njDepartedMs, _tfmsLegFlown, _tfmsLegFlownNear, _tfmsLegCancelled, _tfmsPlanFor,
     _netjetsTailElsewhere, _netjetsUpcomingChain, _tfmsOnlyFlownLegs, _findExistingNetjetsLeg, _njChainStart,

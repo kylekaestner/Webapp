@@ -100,6 +100,8 @@ A pilot is "off" on a date if they have **no** `flight`, `reserve`, or `ground` 
 
 ICS pilots (Drew, Logan, Sam, Adam) and Kyle's Schedaero sync automatically at **06:00, 14:00, 22:00 UTC** daily — a chained `setTimeout`, not cron. Schedaero keepalive pings every 20 minutes between syncs.
 
+**A synced leg keeps its row when the feed retimes it.** Airline feeds (RosterBuster at least) replace scheduled times with actual ones once a leg flies. `_matchSyncedSegments()` (server.js, `tests/sync-match.test.js`) picks the row each event updates: exact type + departure time + origin first, else the same flight number and origin departing within 12 h, nearest first, each row once. The new times overwrite the row: the feed is the schedule, so this isn't live data overwriting it. Unmatched past flight rows with an incoming flight of the same number and origin within 12 h are leftovers from an older sync and are deleted; other past rows are history and stay.
+
 ### `buildGroundPeriods` — home city branch (`homeC`)
 
 When a pilot arrives at their home city (distinct from their airline base): looks for the next departure from the home city (`nextFromArr`) AND the next departure from their airline base (`nextFromBase`, since a commuter flies to base before their next trip, ending the "home" window). `groundEnd` = whichever is earlier, capped at arrival+8h if neither exists. Example: Adam lands TUL → home; his next event is an LGA departure (base), found via `nextFromBase`, not a TUL departure.
