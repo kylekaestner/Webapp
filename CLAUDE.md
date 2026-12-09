@@ -61,7 +61,7 @@ Current version: `1.0.13-beta` (`package.json`/`package-lock.json`). Bump it for
 | `public/frat-autofill.user.js` | Tampermonkey userscript — autofills Kyle's PRISM SMS flight risk assessments |
 | `lib/swim.js` / `stdds.js` / `tfms.js` / `tfdm.js` (+ `feed-queue.js`) | FAA SWIM feed consumers (SFDPS en-route, STDDS surface/terminal, TFMS flow/route/airport-config, TFDM per-flight runway/phase/delay) (docs/live-tracking.md) |
 | `lib/vnas.js` | VATSIM vNAS facility/frequency lookup (real ATC sector → frequency, for the live map's FREQ toggle) (docs/live-tracking.md) |
-| `scripts/update-nasr-airports.js` | **Run each FAA 28-day NASR cycle** (next: 2026-11-26): refreshes airports and navdata, then `node scripts/build-airports.js`, commit, deploy with restart. Steps and flags: docs/live-tracking.md "Airport data" |
+| `scripts/update-nasr-airports.js` | **Run each FAA 28-day NASR cycle** (next: 2026-12-24): refreshes airports and navdata, then `node scripts/build-airports.js`, commit, deploy with restart. Steps and flags: docs/live-tracking.md "Airport data" |
 | `lib/navdata.js` / `scripts/build-navdata.js` | FAA NASR data resolution (fixes/navaids/SID/STAR/airways) for the live-map route display, and the script that builds `data/nasr/*.json` from raw NASR CSVs |
 
 ## Database schema

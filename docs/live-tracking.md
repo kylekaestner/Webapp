@@ -146,7 +146,7 @@ Not implemented. SWIM only pushes live deltas with no snapshot/backlog of alread
 
 NASR has no timezone column (checked against APT_BASE.csv), hence computing zones from coordinates.
 
-**Each FAA 28-day NASR cycle** (next: 2026-11-26, then every 28 days): `node scripts/update-nasr-airports.js` downloads the cycle's airports and fixes/navaids/SIDs/STARs/airways (via `build-navdata.js`) and restores the previous files if anything looks wrong (`--dry-run`, `--airports-only`, `--force`). Then `node scripts/build-airports.js`, commit, deploy with a restart.
+**Each FAA 28-day NASR cycle** (next: 2026-12-24, then every 28 days): `node scripts/update-nasr-airports.js` downloads the cycle's airports and fixes/navaids/SIDs/STARs/airways (via `build-navdata.js`) and restores the previous files if anything looks wrong (`--dry-run`, `--airports-only`, `--force`). Then `node scripts/build-airports.js`, commit, deploy with a restart.
 
 **The app's copy, `public/airports.json`** (code → `[lat, lon]`, nothing else; the app gets zones from these coordinates with tz-lookup, and city names from the server). `build-airports.js` leaves out heliports, closed fields, seaplane bases and balloonports, and rounds to 4 decimals (~11 m): 72k entries, 1.9 MB, ~500 KB with Brotli. A left-out code is kept anyway if `resolveAirport()`'s fallbacks (last 3 letters, K + code, punctuation stripped) would otherwise send it to a different airport, so a missing code shows nothing rather than the wrong place. The server's tables (`data/airports.json`, `_aptCoords`) are untouched. It's served versioned like app.js (see docs/frontend.md); after rebuilding it, run `npm run build` so app.js links the new version.
 
