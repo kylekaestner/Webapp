@@ -501,6 +501,14 @@ const AIRLINE_NAMES = {
     SWA: 'Southwest Airlines', GTI: 'Atlas Air', SCX: 'Sun Country Airlines', UAL: 'United Airlines',
     SKW: 'SkyWest Airlines', EJA: 'NetJets',
 };
+// Does this description just name the airline (code)? Its full name, short name or code, any case: Hunter's
+// "Atlas" stayed when he moved to United, since only "Atlas Air" counted. Anything else is the pilot's own text.
+function _roleNamesAirline(role, code) {
+    const full = AIRLINE_NAMES[(code || '').toUpperCase()];
+    const r = String(role || '').trim().toLowerCase();
+    if (!full || !r) return false;
+    return r === full.toLowerCase() || r === full.split(' ')[0].toLowerCase() || r === String(code).toLowerCase();
+}
 
 // Update pilot info (admin)
 // Admin can edit any pilot. A pilot can edit their own profile (base/home/airline/parser) --
@@ -543,7 +551,7 @@ app.put('/api/pilots/:pilotKey', (req, res) => {
                     const roleNow = isAdmin ? cleanText(role, 40) : before.role;
                     const oldName = AIRLINE_NAMES[(before.airline_code || '').toUpperCase()];
                     const newName = AIRLINE_NAMES[cleanText(airlineCode, 8).toUpperCase()];
-                    const roleSql = (oldName && newName && roleNow === oldName) ? ', role=?' : '';
+                    const roleSql = (oldName && newName && _roleNamesAirline(roleNow, before.airline_code)) ? ', role=?' : '';
                     db.run(`DELETE FROM settings WHERE key=?`, [`${pilotKey}_ics_url`], () => {
                         db.run(`UPDATE pilots SET parser_warnings=NULL${roleSql} WHERE pilot_key=?`, roleSql ? [newName, pilotKey] : [pilotKey], () => res.json({ success: true, parserChanged: true }));
                     });
