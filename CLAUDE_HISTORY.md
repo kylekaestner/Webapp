@@ -582,3 +582,8 @@ Drew's ORD->RIC landed 00:45 local on 12/7 and his next leg left RIC that aftern
 ## Last month re-synced, last upload, deploy script (2026-12-09)
 
 Kyle's March 2026 sat incomplete for 9 months because the Schedaero sync never looks back, so every sync now covers last month too, and a past month that comes back empty is kept. The Admin Panel's user cards show each hand-uploading pilot's last upload (Adam's December was missing; the in-app reminder only shows when someone opens the app, and push needs HTTPS). `scripts/deploy.sh` replaces the push/pull/test/restart commands written out each time.
+
+
+## 2026-12-10 — Airline ETD compared as a gate time
+
+Kyle saw Mark's DAL2403 IAH->ATL as 19 min late with an 18:47 ETD while FlightAware showed 18:38 and the schedule 18:28. TFMS had nothing changed: igtd/airlineOutTime 18:28 (gate), originalDeparture/airlineOffTime 18:47 (planned wheels-off), etd 18:47 with etdType SCHEDULED. The app compared TFMS's wheels-off estimate with the scheduled gate time, so every airline leg looked late by its taxi-out (10+ min trips the "Delayed" badge). Fix: `gateEtd()` in lib/late-leg.js takes the planned taxi (originalDeparture − igtd, 1–60 min) off the estimate before /api/flight-status sends it; tests/late-leg.test.js. The arrival side (eta is wheels-on, the schedule is gate-in) is the same mismatch in the other direction, smaller in effect (a late arrival reads a few minutes less late); not changed.

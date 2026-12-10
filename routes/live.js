@@ -1,6 +1,6 @@
 // live endpoints, moved out of server.js unchanged (2026-12-06). server.js calls this once, after
 // everything it hands over exists, in the same spot the routes used to be registered from.
-const { lateLegTimes } = require('../lib/late-leg');
+const { lateLegTimes, gateEtd } = require('../lib/late-leg');
 
 module.exports = function register(app, deps) {
     const {
@@ -174,7 +174,8 @@ app.get('/api/flight-status', (req, res) => {
         // the gate per TFMS's own OOOI times, because parked/live/airborne were all empty -- the
         // event-driven detection never caught this specific landing, but TFMS already knew).
         if (t && (t.etd || t.eta || t.airlineOnTime || t.airlineInTime)) {
-            times[cs] = { etd: t.etd || null, eta: t.eta || null, airlineOnTime: t.airlineOnTime || null, airlineInTime: t.airlineInTime || null };
+            // etd sent as the estimated GATE departure, to match the airline schedule it's compared with (lib/late-leg.js gateEtd).
+            times[cs] = { etd: gateEtd(t), eta: t.eta || null, airlineOnTime: t.airlineOnTime || null, airlineInTime: t.airlineInTime || null };
         }
         // TFMS has the real departure for this leg: it left, even with no position yet (feeds catching up
         // after a restart, ADS-B rate-limited). Logan's SKW6315 LAX->TUS read "Delayed · ETD" in the air.
