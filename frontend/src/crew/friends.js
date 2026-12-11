@@ -395,10 +395,16 @@
         let _friendDirectory = null; // lazy-loaded, [{pilot_key, name, ...}]
 
         async function openAddFriendModal() {
-            document.getElementById('add-friend-modal').classList.remove('hidden');
+            const modal = document.getElementById('add-friend-modal');
+            // Lives in the Profile sheet's markup, whose stacking keeps it under the Friends page: move it to the
+            // body once so it opens on top of either, and closing it goes back to wherever it was opened from.
+            if (modal.parentElement !== document.body) document.body.appendChild(modal);
+            modal.classList.remove('hidden');
             document.getElementById('friend-search-input').value = '';
             document.getElementById('friend-search-input').placeholder = myViewer ? 'First and last name…' : 'Search by name…';
-            document.getElementById('friend-search-input').focus();
+            // Focus only with a mouse: on a phone it pops the keyboard over half the list. A viewer has to type
+            // a name anyway (no list to browse), so they get the keyboard.
+            if (myViewer || window.matchMedia('(hover: hover) and (pointer: fine)').matches) document.getElementById('friend-search-input').focus();
             if (myViewer) { _friendDirectory = []; renderFriendSearchResults(''); return; }
             if (!_friendDirectory) {
                 try {
