@@ -152,12 +152,15 @@
                     else if (isSoft) { style = "border-rose-400/40 bg-rose-900/20"; tag = awayApt ? `SOFT DAY · AWAY - ${aptLabel(awayApt, currentPilot)}` : "SOFT DAY"; }
                     else if (isReserve) { style = "border-amber-400/30 bg-amber-400/5"; tag = "ON CALL"; }
                     else if (isPersonalFlight) { /* personal travel day — flight pill shows below; don't mark as AWAY */ }
+                    // A NetJets tour day with no legs yet: legs show up about a day ahead, so the rest of a
+                    // tour is unknown. It reads ON TOUR (where the pilot last landed), not AWAY.
+                    else if (_onDutyLabel === 'ON TOUR' && away) { tag = `ON TOUR · ${aptLabel(away.arrivalAirport, currentPilot)}`; }
                     else if (awayApt) { style = "border-yellow-500/40 bg-yellow-900/20"; tag = `AWAY - ${aptLabel(awayApt, currentPilot)}`; }
                     else if (away) { style = "border-yellow-500 bg-yellow-500/80 text-black"; tag = `AWAY - ${aptLabel(away.arrivalAirport, currentPilot)}`; }
                     else if (isAllCrewOff) { style = "border-amber-400/60 bg-amber-950/30"; tag = "✦ ALL OFF"; }
                     if (tag === 'FLYING' || tag === 'TRAINING') monthFlown++;
                     else if (_cc && (_cc.kind === 'travel' || _cc.kind === 'office')) monthOnCall++;
-                    else if (tag === 'ON CALL' || tag === 'ON TOUR') monthOnCall++;
+                    else if (tag === 'ON CALL' || tag.startsWith('ON TOUR')) monthOnCall++;
                     else monthOff++;
                     const glowStyle = isAllCrewOff ? 'box-shadow:0 0 0 1px rgba(251,191,36,0.45),0 0 18px rgba(251,191,36,0.18);' : '';
                     // Cell: fixed height with scrollable inner flight list
@@ -446,6 +449,9 @@
                         bgColor = "bg-blue-900/40 border-blue-500/60"; labelColor = "text-blue-300"; sidebarColor = "text-blue-200"; sidebarBorder = "border-blue-700/60"; label = "FLYING";
                     } else if (isPersonalFlight) {
                         bgColor = "bg-zinc-900/20 border-zinc-700/50"; labelColor = "text-zinc-500"; sidebarColor = "text-zinc-400"; sidebarBorder = "border-zinc-700/50"; label = "PERSONAL";
+                    } else if (_listOnDutyLabel === 'ON TOUR' && away) {
+                        // NetJets tour day with no legs yet (see the grid): ON TOUR, where they last landed
+                        bgColor = "bg-indigo-950/30 border-indigo-500/30"; labelColor = "text-indigo-300"; sidebarColor = "text-indigo-300"; sidebarBorder = "border-indigo-700/40"; label = `ON TOUR · ${aptLabel(away.arrivalAirport, currentPilot)}`;
                     } else if (away) {
                         bgColor = "bg-amber-900/50 border-amber-500/60"; labelColor = "text-amber-300"; sidebarColor = "text-amber-300"; sidebarBorder = "border-amber-700/60"; label = `AWAY — ${aptLabel(away.arrivalAirport, currentPilot)}`;
                     } else if (awayApt) {

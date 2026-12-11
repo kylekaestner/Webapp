@@ -16,13 +16,13 @@ test('demo pilots use real join-form operations, NetJets included', () => {
     assert.ok(Object.values(DEMO_PILOTS).some(p => p.parser_type === 'manual_netjets'));
 });
 
-test('at least two pilots fly every day', () => {
-    const flying = {};
-    for (const [k, list] of Object.entries(segs)) for (const s of list) {
-        if (s.type === 'flight') (flying[s.departure_time.slice(0, 10)] ||= new Set()).add(k);
-    }
-    for (let d = '2026-11-01'; d <= '2027-01-31'; d = new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10)) {
-        assert.ok((flying[d]?.size || 0) >= 2, `${d}: ${flying[d]?.size || 0} flying`);
+test('at least two pilots fly every day, seen from that day', () => {
+    // NetJets legs only exist for the last two weeks, so build the demo as of each day
+    for (let t = Date.parse('2026-11-01T17:00:00Z'); t <= Date.parse('2027-01-31T17:00:00Z'); t += 86400000) {
+        const d = new Date(t).toISOString().slice(0, 10);
+        const day = buildDemoSegments(new Date(t));
+        const n = Object.values(day).filter(l => l.some(s => s.type === 'flight' && s.departure_time.slice(0, 10) === d)).length;
+        assert.ok(n >= 2, `${d}: ${n} flying`);
     }
 });
 
@@ -32,8 +32,9 @@ test('no hard or soft off days (those are Schedaero only)', () => {
     }
 });
 
-test('the window covers last month through next month for every pilot', () => {
+test('the window covers last month through next month for every airline pilot', () => {
     for (const [k, list] of Object.entries(segs)) {
+        if (k === 'blake') continue;
         const months = new Set(list.map(s => s.departure_time.slice(0, 7)));
         for (const m of ['2026-11', '2026-12', '2027-01']) assert.ok(months.has(m), `${k} has nothing in ${m}`);
     }
@@ -48,6 +49,13 @@ test('arrival times follow block time across zones', () => {
     for (const s of all) assert.ok(s.arrival_time && s.arrival_time !== s.departure_time, `${s.departure_airport}-${s.arrival_airport}`);
 });
 
+test('NetJets legs cover only the last two weeks through tomorrow (tour days past that read ON TOUR)', () => {
+    const days = segs.blake.map(s => s.departure_time.slice(0, 10)).sort();
+    assert.ok(days[0] >= '2026-11-26', days[0]);
+    assert.ok(days[days.length - 1] <= '2026-12-11', days[days.length - 1]);
+    assert.ok(segs.blake.length >= 10);
+});
+
 test('the same request twice gives the same schedule', () => {
     assert.deepStrictEqual(buildDemoSegments(now), segs);
 });
@@ -55,7 +63,7 @@ test('the same request twice gives the same schedule', () => {
 test('NetJets pilot gets a rotation and tour tails that match its legs', () => {
     const extra = demoPilotExtras('blake', segs.blake);
     assert.strictEqual(extra.rotation_history.length, 1);
-    assert.ok(extra.tour_tails.length >= 3);
+    assert.ok(extra.tour_tails.length >= 2);
     const tails = new Set(segs.blake.filter(s => s.trip !== 'COMMUTE').map(s => s.tail));
     for (const t of extra.tour_tails) assert.ok(tails.has(t.tail));
     assert.deepStrictEqual(demoPilotExtras('morgan', segs.morgan), {});

@@ -114,7 +114,9 @@
                 const _onDutyHere = _pilotOnDutyDefault(currentPilot, dateKey);
                 const _ccIcon = { training: '🎓', travel: '🧳', office: '🏢', leave: '🌴' }[_ccTag?.kind];
                 const icon = isHard ? '🔴' : isSoft ? '🌸' : away ? '🏨' : _ccIcon ? _ccIcon : _onDutyHere ? '📟' : '😴';
-                const msg  = isHard ? 'Hard Day Off' : isSoft ? 'Soft Day' : away ? `Away at ${aptLabel(away.arrivalAirport, currentPilot)}` : _ccIcon ? escapeHtml(_ccTag.desc) : _onDutyHere ? (_onDutyDefaultLabel(currentPilot) === 'ON TOUR' ? 'On Tour' : 'On Call') : 'Day Off';
+                const _onTourHere = _onDutyHere && _onDutyDefaultLabel(currentPilot) === 'ON TOUR';
+                // A NetJets tour day with no legs yet reads On Tour (where they last landed), not Away: see render.js
+                const msg  = isHard ? 'Hard Day Off' : isSoft ? 'Soft Day' : (away && _onTourHere) ? `On Tour · ${aptLabel(away.arrivalAirport, currentPilot)}` : away ? `Away at ${aptLabel(away.arrivalAirport, currentPilot)}` : _ccIcon ? escapeHtml(_ccTag.desc) : _onDutyHere ? (_onDutyDefaultLabel(currentPilot) === 'ON TOUR' ? 'On Tour' : 'On Call') : 'Day Off';
                 // A vacation or training day is already its own card below, with the Edit/Delete
                 // buttons. A hard or soft day still needs saying here, since no card covers it.
                 const cardCoversDay = isVacation || (isTraining && !isHard && !isSoft);
