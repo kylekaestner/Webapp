@@ -101,6 +101,15 @@
             } catch(e) { return isoStr.substring(0, 10); }
         }
 
+        // The calendar date (YYYY-MM-DD) at an airport for a real instant. Unknown zone -> the browser's date.
+        function dateAtAirport(date, airportCode) {
+            const tz = airportTz(airportCode);
+            if (!tz) return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            let fmt = _tzDateFmts.get(tz);
+            if (!fmt) { fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz }); _tzDateFmts.set(tz, fmt); }
+            return fmt.format(date);
+        }
+
         // Local dates strictly between a flight's local departure date and local arrival date. Empty for
         // every flight except a westbound date-line crossing (LAX 22:30 Mon -> SYD 06:30 Wed), whose
         // middle date exists at neither airport, but the pilot is in the air that whole day.

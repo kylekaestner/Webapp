@@ -1,6 +1,15 @@
 // The active-flight poller (runActiveFlightPoller), moved out of server.js unchanged (2026-12-06). server.js calls init() once,
 // in the spot this code used to sit, and hands over what it uses. State objects are shared by reference.
 
+// How long after departure the feeds keep caring about a leg: 8 h, or the leg's own block time plus 2 h when longer.
+// A fixed 8 h dropped a 15 h LAX->SYD before it came back into ADS-B coverage near Sydney. Blocks over 22 h are
+// taken as bad data.
+function legLookbackMs(depMs, arrMs, base) {
+    const block = arrMs - depMs;
+    return block > 0 && block <= 22 * 3600000 ? Math.max(base, block + 2 * 3600000) : base;
+}
+module.exports.legLookbackMs = legLookbackMs;
+
 module.exports.init = function init(deps) {
 const {
     getDB, SWIM_LOOKAHEAD_MS, fetchAdsbPosition, swim, stdds, tfms,
@@ -19,11 +28,11 @@ async function runActiveFlightPoller() {
     // it is NOT the real relevance decision. The accurate, timezone-correct check happens
     // per-row in JS below using the same localTZToUTC/_aptTimezone helpers the ICS parsers
     // already use elsewhere in this file. Read-only SELECT — never touches stored times.
-    const prefilterPast   = new Date(now.getTime() - 18 * 60 * 60 * 1000).toISOString().slice(0, 16);
+    const prefilterPast   = new Date(now.getTime() - 30 * 60 * 60 * 1000).toISOString().slice(0, 16);
     const prefilterFuture = new Date(now.getTime() + (SWIM_LOOKAHEAD_MS + 6.5 * 60 * 60 * 1000)).toISOString().slice(0, 16);
 
     db.all(
-        `SELECT s.flight_number, s.departure_time, s.departure_airport, s.pilot_id, s.tail,
+        `SELECT s.flight_number, s.departure_time, s.departure_airport, s.arrival_time, s.arrival_airport, s.pilot_id, s.tail,
                 COALESCE(p.airline_code, '') AS airline_code, p.pilot_key
          FROM segments s
          JOIN pilots p ON s.pilot_id = p.id
@@ -72,8 +81,14 @@ async function runActiveFlightPoller() {
                     if (tz || isUtc) {
                         depUTC = isUtc ? new Date(row.departure_time) : new Date(localTZToUTC(row.departure_time.replace(/[-:]/g, ''), tz));
                         const diffMs = now.getTime() - depUTC.getTime();
-                        inAdsbWindow = diffMs <= POLLER_LOOKBACK_MS && diffMs >= -ADSB_LOOKAHEAD_MS;
-                        inSwimWindow = diffMs <= POLLER_LOOKBACK_MS && diffMs >= -SWIM_LOOKAHEAD_MS;
+                        let lookback = POLLER_LOOKBACK_MS;
+                        const arrTz = row.arrival_airport && _aptTimezone[row.arrival_airport];
+                        if (row.arrival_time && (arrTz || /Z$/.test(row.arrival_time))) {
+                            const arrUTC = /Z$/.test(row.arrival_time) ? new Date(row.arrival_time) : new Date(localTZToUTC(row.arrival_time.replace(/[-:]/g, ''), arrTz));
+                            if (!isNaN(arrUTC)) lookback = legLookbackMs(depUTC.getTime(), arrUTC.getTime(), POLLER_LOOKBACK_MS);
+                        }
+                        inAdsbWindow = diffMs <= lookback && diffMs >= -ADSB_LOOKAHEAD_MS;
+                        inSwimWindow = diffMs <= lookback && diffMs >= -SWIM_LOOKAHEAD_MS;
                     }
                 }
                 if (!inAdsbWindow && !inSwimWindow) continue;

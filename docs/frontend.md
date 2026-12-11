@@ -19,7 +19,7 @@ Current behavior only. Past bugs and why things were built this way: `CLAUDE_HIS
 | `inferAwayLayovers()` | schedule/load-pilot.js | Generates synthetic 'away' events for overnight non-home stays |
 | `switchView()` | views/navigation.js | Switches between calendar/list/map/overlap views |
 | `switchOverlapTab()` | crew/off-days.js | Crossings ↔ Off Days tab switch |
-| `computeOverlap()` | crew/crossings.js | Crossings pipeline (fetch → buildGroundPeriods → classify → render) |
+| `computeOverlap()` | crew/crossings.js | Crossings pipeline (fetch → buildGroundPeriods → classify → render). A card's date and Today/Tomorrow are the date at the crossing's airport (`dateAtAirport()`), not the browser's |
 | `buildGroundPeriods()` | crew/crossings.js | Inside computeOverlap; emits ground windows per pilot |
 | `computeOffDays()` | crew/off-days.js | Off Days pipeline |
 | `renderCommonOffSection()` | crew/off-days.js | Renders off day rows + filter chips |

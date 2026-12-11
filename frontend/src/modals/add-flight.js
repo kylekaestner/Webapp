@@ -93,17 +93,13 @@ let _blockUserEdited = false;
         function calcBlockMins(f) {
             if (f.blockMinutes != null) return f.blockMinutes;
             if (!f.departureTime || !f.arrivalTime) return null;
-            if (f.isManual) {
-                const depTz = airportTz(f.departureAirport);
-                const arrTz = airportTz(f.arrivalAirport);
-                if (depTz && arrTz) {
-                    try {
-                        const depUTC = localTimeToUTC(f.departureTime.slice(0, 16), depTz);
-                        const arrUTC = localTimeToUTC(f.arrivalTime.slice(0, 16), arrTz);
-                        const m = Math.round((arrUTC - depUTC) / 60000);
-                        return (m > 0 && m < 24 * 60) ? m : null;
-                    } catch (e) { /* fall through */ }
-                }
+            // Through each airport's zone (or as UTC for Z times), for every flight with no stored block, not just
+            // hand-added ones: two local clock times differ by the zone gap too (SYD 11:00 -> LAX 06:00 is 14 h, not -5).
+            if (airportTz(f.departureAirport) && airportTz(f.arrivalAirport) || /Z$/.test(f.departureTime)) {
+                const dep = flightUTCTime(f.departureTime, f.departureAirport), arr = flightUTCTime(f.arrivalTime, f.arrivalAirport);
+                const m = dep && arr ? Math.round((arr - dep) / 60000) : NaN;
+                if (m > 0 && m < 24 * 60) return m;
+                if (f.isManual) return null;
             }
             return Math.round((new Date(f.arrivalTime) - new Date(f.departureTime)) / 60000);
         }

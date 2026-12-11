@@ -498,6 +498,10 @@
             const tomorrowStr = localDateStr(new Date(now.getTime() + 86400000));
 
             const fmtDateShort = t => t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+            // A crossing's date is the date where it happens: at SYD, Thursday 6:30 AM is still Wednesday in the US.
+            // Today/Tomorrow are read at that airport too.
+            const fmtDayStr = ds => fmtDateShort(new Date(ds + 'T12:00:00'));
+            const aptDays = apt => ({ today: dateAtAirport(now, apt), tomorrow: dateAtAirport(new Date(now.getTime() + 86400000), apt) });
             const fmtDur = ms => {
                 if (ms <= 0) return '';
                 const h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
@@ -550,10 +554,11 @@
                 const tzB = pilotUsesUtc(o.kB) ? (airportTz(o.airportB) || null) : null;
                 const tz  = tzA || tzB || null; // for shared displays (stripe, bar)
                 const refTime    = o.directStart || new Date(o.sortKey);
-                const refDay     = localDateStr(refTime);
-                const isToday    = refDay === todayStr;
-                const isTomorrow = refDay === tomorrowStr;
-                const isPast     = refDay < todayStr;
+                const refDay     = dateAtAirport(refTime, o.airport);
+                const _days      = aptDays(o.airport);
+                const isToday    = refDay === _days.today;
+                const isTomorrow = refDay === _days.tomorrow;
+                const isPast     = refDay < _days.today;
                 const isNear     = !o.isDirect;
                 const isNow      = o.isDirect && o.directStart <= now && o.directEnd >= now;
                 const scrollId   = ` id="overlap-card-${idx}"${isScrollTarget ? ' data-scroll-target="1"' : ''}`;
@@ -565,7 +570,7 @@
                 if (isNow)           dateLabel = 'Right Now';
                 else if (isToday)    dateLabel = 'Today';
                 else if (isTomorrow) dateLabel = 'Tomorrow';
-                else                 dateLabel = fmtDateShort(refTime);
+                else                 dateLabel = fmtDayStr(refDay);
 
                 let badgeCls, pulseDot = '';
                 if (isNow)                  { badgeCls = 'text-green-400'; pulseDot = `<span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 mr-1.5" style="animation:here-pulse 2s ease-out infinite"></span>`; }
@@ -697,7 +702,9 @@
                 const tzB = pilotUsesUtc(o.kB) ? (airportTz(o.airportB) || null) : null;
                 const tz  = tzA || tzB || null;
                 const refTime  = o.directStart || new Date(o.sortKey);
-                const isPast   = localDateStr(refTime) < todayStr;
+                const refDay   = dateAtAirport(refTime, o.airport);
+                const _days    = aptDays(o.airport);
+                const isPast   = refDay < _days.today;
                 const locLabel = locationLabel(o.airport, o.airportB);
                 const locSub   = locationSub(o.airport, o.airportB);
                 const cls      = o.classification;
@@ -705,8 +712,7 @@
                 const nameB    = PILOT_NAMES[o.kB].split(' ')[0];
                 const colorA   = PILOT_COLORS[o.kA];
                 const colorB   = PILOT_COLORS[o.kB];
-                const refDay   = localDateStr(refTime);
-                const dayLabel = refDay === todayStr ? 'Today' : refDay === tomorrowStr ? 'Tomorrow' : fmtDateShort(refTime);
+                const dayLabel = refDay === _days.today ? 'Today' : refDay === _days.tomorrow ? 'Tomorrow' : fmtDayStr(refDay);
                 const distStr  = o.distMi > 0 ? `${o.distMi} mi apart` : '';
                 const noteStr  = cls?.transitNote || distStr || cls?.label || '';
                 const rowId    = `also-detail-${idx}`;

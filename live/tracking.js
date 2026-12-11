@@ -340,7 +340,7 @@ const _everAirborneCallsigns = new Set();
 // Airborne evidence is saved to disk, like parked flags: a restart otherwise erases the only record that a flight
 // flew, and its status falls back to "due" even though it landed hours ago.
 const AIRBORNE_CACHE_PATH = cachePath('airborne.json', '.airborne_cache.json');
-const AIRBORNE_TTL_MS = 12 * 60 * 60 * 1000;
+const AIRBORNE_TTL_MS = 22 * 60 * 60 * 1000; // past the longest flights (JFK-SIN ~19 h); was 12 h. airborneForLeg() keeps an older leg's sighting off a new one
 const _everAirborneAt = {};
 try {
     const savedAir = JSON.parse(fs.readFileSync(AIRBORNE_CACHE_PATH, 'utf8'));

@@ -106,6 +106,7 @@
             let waypointPathKey = '';
             let arcRemoved = false;
             let missCount = 0;
+            let _lastFix = null; // [lat, lon] of the last position this tracker got
             // Set ONLY by this poller's own real, found+airborne fix -- never from the server's
             // historical hint (see serverConfirmedAirborne below). This is what gates the one-time
             // removeArc()/showIcon() transition, and must only ever flip true when THIS poller has
@@ -396,13 +397,20 @@
                         // poller's own real found+airborne fix below.
                         if (d.hasBeenAirborne) serverConfirmedAirborne = true;
                         const confirmedAirborne = hasBeenAirborne || serverConfirmedAirborne;
+                        // Out of coverage, not landed: the last fix was over 200 mi from the destination and the leg isn't due
+                        // for another 30 min. The FAA feeds stop at US airspace and ADS-B has no receivers mid-ocean, so a
+                        // LAX->SYD or LAX->HNL goes quiet for hours; a ~5 min gap used to call it landed early. It keeps its
+                        // arc and waits for a fix, the airline's touchdown time, or its arrival time (below).
+                        const _effArrIn = _effArrMs ? (_effArrMs - Date.now()) / 60000 : -Infinity;
+                        const _outOfCoverage = confirmedAirborne && _lastFix && arrCoords && _effArrIn > 30
+                            && haversineMi(_lastFix[0], _lastFix[1], arrCoords[0], arrCoords[1]) > 200;
                         // Lost signal after being airborne — remove the remaining arc, but only after
                         // a few consecutive misses (same threshold as the other miss-handling below).
                         // A single missed poll is routine (the server races two ADS-B sources and either
                         // can blip), and removing this instantly on miss #1 made the dashed arc flicker
                         // off and back on every time that happened mid-flight, even though the plane was
                         // never actually out of contact long enough to be a real signal loss.
-                        if (confirmedAirborne && (remainDashedLines || remainSolidLines) && missCount >= 3) {
+                        if (confirmedAirborne && !_outOfCoverage && (remainDashedLines || remainSolidLines) && missCount >= 3) {
                             clearRemainLines();
                         }
                         // Server has trail data for this callsign but can't find it live → flight
@@ -416,7 +424,7 @@
                             return;
                         }
                         // Was airborne + server's trail gone (parked confirmed server-side) → done
-                        if (!_isNetjetsLeg && confirmedAirborne && !d.hadTrail && missCount >= 3) {
+                        if (!_isNetjetsLeg && confirmedAirborne && !_outOfCoverage && !d.hadTrail && missCount >= 3) {
                             const early = !_isNetjetsLeg && scheduledArrUTC && new Date() < scheduledArrUTC;
                             if (early) _saveLandedEarly(callsign, scheduledArrUTC?.getTime());
                             finishTracking(early, true);
@@ -433,7 +441,7 @@
                         // always past its scheduled one, and a ~40 s gap would call it landed.
                         const minsToSchedArr = _effArrMs ? (_effArrMs - Date.now()) / 60000 : -Infinity;
                         const probablyLandedThreshold = minsToSchedArr > 15 ? 38 /* ~5 min */ : 5 /* ~40s */;
-                        if (!_isNetjetsLeg && confirmedAirborne && missCount >= probablyLandedThreshold) {
+                        if (!_isNetjetsLeg && confirmedAirborne && !_outOfCoverage && missCount >= probablyLandedThreshold) {
                             const early = !_isNetjetsLeg && scheduledArrUTC && new Date() < scheduledArrUTC;
                             if (early) _saveLandedEarly(callsign, scheduledArrUTC?.getTime());
                             finishTracking(early, true);
@@ -469,6 +477,7 @@
                     }
 
                     missCount = 0;
+                    _lastFix = [d.lat, d.lon];
 
                     // Taxiing — show the plane moving on the ground
                     if (d.onGround) {
