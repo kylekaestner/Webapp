@@ -821,14 +821,20 @@ async function addViewer(){
     });
 });
 
-// Analytics event ingestion
+// Analytics event ingestion. The login token says who it is (a bare pilot_key used to be taken on
+// trust, so anyone could write events for anyone), and only known event names are kept.
+const ANALYTICS_EVENT = /^(app:open|view:(grid|list|map|overlap|intel)|day:open|wrapped:open)$/;
 app.post('/api/analytics', (req, res) => {
-    const { pilot_key, event } = req.body;
-    if (!pilot_key || !event) return res.status(400).json({ error: 'Missing fields' });
+    const { token, event } = req.body || {};
+    if (!ANALYTICS_EVENT.test(String(event || ''))) return res.status(400).json({ error: 'Unknown event' });
     const db = getDB();
-    db.run('INSERT INTO usage_events (pilot_key, event) VALUES (?, ?)', [pilot_key, event], err => {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ ok: true });
+    _resolvePilotToken(token, db, (status, msg, key) => {
+        if (status) return res.status(status).json({ error: msg });
+        if (key === 'admin') return res.json({ ok: true });
+        db.run('INSERT INTO usage_events (pilot_key, event) VALUES (?, ?)', [key, event], err => {
+            if (err) return res.status(500).json({ error: err.message });
+            res.json({ ok: true });
+        });
     });
 });
 
@@ -920,60 +926,77 @@ app.get('/api/admin/attention', requireAdmin, async (req, res) => {
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/admin/stats', requireAdmin, (req, res) => {
+app.get('/api/admin/stats', requireAdmin, async (req, res) => {
     const db = getDB();
     const q  = (sql, p = []) => new Promise((ok, fail) => db.all(sql, p, (e, r) => e ? fail(e) : ok(r)));
-    const q1 = (sql, p = []) => new Promise((ok, fail) => db.get(sql, p,  (e, r) => e ? fail(e) : ok(r)));
-
-    Promise.all([
-        // Segment counts by type
-        q(`SELECT type, COUNT(*) as count FROM segments GROUP BY type ORDER BY count DESC`),
-        // Total non-admin pilots
-        q1(`SELECT COUNT(*) as count FROM pilots WHERE pilot_key != 'admin'`),
-        // Pilots with at least one future flight
-        q1(`SELECT COUNT(DISTINCT pilot_id) as count FROM segments WHERE type='flight' AND departure_time >= datetime('now')`),
-        // Pilots who uploaded in last 30 days
-        q1(`SELECT COUNT(DISTINCT pilot_id) as count FROM segments WHERE created_at >= datetime('now', '-30 days')`),
-        // Schedule date range
-        q1(`SELECT MIN(departure_time) as earliest, MAX(departure_time) as latest FROM segments WHERE type='flight'`),
-        // Unique airports across all flight segments
-        q1(`SELECT COUNT(DISTINCT departure_airport) as count FROM segments WHERE type='flight' AND departure_airport != ''`),
-        // Top departure airports
-        q(`SELECT departure_airport as airport, COUNT(*) as count FROM segments WHERE type='flight' AND departure_airport != '' GROUP BY departure_airport ORDER BY count DESC LIMIT 8`),
-        // Manual entries
-        q1(`SELECT COUNT(*) as count FROM segments WHERE is_manual = 1`),
-        // Crew intel by category
-        q(`SELECT category, COUNT(*) as count FROM crew_intel GROUP BY category ORDER BY count DESC`),
-        // Pilots who contributed to crew intel
-        q1(`SELECT COUNT(DISTINCT added_by) as count FROM crew_intel`),
-        // Push subscriptions (distinct pilots)
-        q1(`SELECT COUNT(DISTINCT pilot_key) as count FROM push_subscriptions`),
-        // Total crossings found (notifications)
-        q1(`SELECT COUNT(*) as count FROM notifications`),
-        // Upload events last 8 weeks (one "upload" = distinct pilot+day in segments.created_at)
-        q(`SELECT strftime('%Y-%W', d) as week, COUNT(*) as uploads FROM (SELECT pilot_id, date(created_at) as d FROM segments GROUP BY pilot_id, date(created_at)) GROUP BY week ORDER BY week DESC LIMIT 8`),
-        // View usage — how often each view is opened (last 90 days)
-        q(`SELECT event, COUNT(*) as count FROM usage_events WHERE event LIKE 'view:%' AND created_at >= datetime('now', '-90 days') GROUP BY event ORDER BY count DESC`),
-        // Daily active usage (distinct pilots with any event per day, last 30 days)
-        q(`SELECT date(created_at) as day, COUNT(DISTINCT pilot_key) as pilots FROM usage_events WHERE created_at >= datetime('now', '-30 days') GROUP BY day ORDER BY day`),
-        // Total app opens
-        q1(`SELECT COUNT(*) as count FROM usage_events WHERE event = 'app:open'`),
-        // Active pilots last 7 days
-        q1(`SELECT COUNT(DISTINCT pilot_key) as count FROM usage_events WHERE created_at >= datetime('now', '-7 days')`),
-    ]).then(([segsByType, totalPilots, pilotsWithFuture, recentUploaders, schedRange, uniqueAirports, topAirports, manualSegs, intelByCat, intelContribs, pushPilots, crossingsFound, weeklyUploads, viewUsage, dailyActive, totalOpens, activeLast7]) => {
-        const totalSegs = segsByType.reduce((s, r) => s + r.count, 0);
-        const intelTotal = intelByCat.reduce((s, r) => s + r.count, 0);
+    const q1 = async (sql, p = []) => (await q(sql, p))[0] || {};
+    // Real pilots only: not admin, not view-only family accounts.
+    const PILOT = `pilot_key != 'admin' AND (role IS NULL OR role != 'viewer')`;
+    const IS_PILOT_EVENT = `pilot_key IN (SELECT pilot_key FROM pilots WHERE ${PILOT})`;
+    try {
+        const [counts, active, joinsByWeek, featureEvents, manualAdds, friendsMade, methods, uploadsByWeek,
+               dailyActive, opensByWeek, intel, intelByCat, intelTopAirports, segTotals, topAirports, uniqueAirports] = await Promise.all([
+            q1(`SELECT SUM(${PILOT}) AS pilots, SUM(role = 'viewer') AS viewers,
+                       SUM(${PILOT} AND created_at >= datetime('now','-30 days')) AS joined30
+                FROM pilots WHERE pilot_key != 'admin'`),
+            q1(`SELECT COUNT(DISTINCT CASE WHEN created_at >= datetime('now','-7 days') THEN pilot_key END) AS d7,
+                       COUNT(DISTINCT pilot_key) AS d30
+                FROM usage_events WHERE created_at >= datetime('now','-30 days') AND ${IS_PILOT_EVENT}`),
+            q(`SELECT date(created_at, 'weekday 0', '-6 days') AS week, COUNT(*) AS n
+               FROM pilots WHERE ${PILOT} AND created_at >= datetime('now','-56 days') GROUP BY week ORDER BY week`),
+            // Each feature: how many pilots used it in 30 days, and how many times
+            q(`SELECT event, COUNT(DISTINCT pilot_key) AS pilots, COUNT(*) AS uses FROM usage_events
+               WHERE created_at >= datetime('now','-30 days') AND ${IS_PILOT_EVENT} GROUP BY event`),
+            q1(`SELECT COUNT(DISTINCT pilot_id) AS pilots, COUNT(*) AS uses FROM segments
+                WHERE is_manual = 1 AND created_at >= datetime('now','-30 days')`),
+            q1(`SELECT COUNT(*) AS n FROM friend_requests WHERE status = 'accepted' AND COALESCE(responded_at, created_at) >= datetime('now','-30 days')`),
+            // How each pilot's schedule gets in, and whether they have anything ahead
+            q(`SELECT p.pilot_key, p.parser_type,
+                      EXISTS(SELECT 1 FROM settings s WHERE s.key = p.pilot_key || '_ics_url') AS has_link,
+                      EXISTS(SELECT 1 FROM segments g WHERE g.pilot_id = p.id AND g.type IN ('flight','reserve') AND g.departure_time >= datetime('now','-1 day')) AS has_future
+               FROM pilots p WHERE ${PILOT}`),
+            q(`SELECT date(created_at, 'weekday 0', '-6 days') AS week, COUNT(*) AS n, COUNT(DISTINCT pilot_key) AS pilots
+               FROM usage_events WHERE event IN ('upload:schedule','upload:cc-schedule') AND created_at >= datetime('now','-56 days')
+               GROUP BY week ORDER BY week`),
+            q(`SELECT date(created_at) AS day, COUNT(DISTINCT pilot_key) AS pilots FROM usage_events
+               WHERE created_at >= datetime('now','-30 days') AND ${IS_PILOT_EVENT} GROUP BY day ORDER BY day`),
+            q(`SELECT date(created_at, 'weekday 0', '-6 days') AS week, COUNT(*) AS n
+               FROM usage_events WHERE event = 'app:open' AND created_at >= datetime('now','-56 days') AND ${IS_PILOT_EVENT}
+               GROUP BY week ORDER BY week`),
+            q1(`SELECT COUNT(*) AS total, SUM(created_at >= datetime('now','-30 days')) AS added30,
+                       COUNT(DISTINCT added_by) AS contributors, COUNT(DISTINCT airport_code) AS airports,
+                       (SELECT COUNT(*) FROM intel_votes) AS votes
+                FROM crew_intel`),
+            q(`SELECT category, COUNT(*) AS count FROM crew_intel GROUP BY category ORDER BY count DESC`),
+            q(`SELECT airport_code AS airport, COUNT(*) AS count FROM crew_intel GROUP BY airport_code ORDER BY count DESC LIMIT 5`),
+            q1(`SELECT SUM(type = 'flight') AS flights, SUM(type = 'flight' AND is_manual = 1) AS manual FROM segments`),
+            q(`SELECT departure_airport AS airport, COUNT(*) AS count FROM segments WHERE type = 'flight' AND departure_airport != ''
+               GROUP BY departure_airport ORDER BY count DESC LIMIT 8`),
+            q1(`SELECT COUNT(DISTINCT departure_airport) AS n FROM segments WHERE type = 'flight' AND departure_airport != ''`),
+        ]);
+        const ev = Object.fromEntries(featureEvents.map(r => [r.event, r]));
+        const uploads30 = ['upload:schedule', 'upload:cc-schedule'].reduce((a, k) => ({ pilots: a.pilots + (ev[k]?.pilots || 0), uses: a.uses + (ev[k]?.uses || 0) }), { pilots: 0, uses: 0 });
+        const how = { link: 0, netjets: 0, upload: 0, none: 0 }, noFuture = [];
+        for (const m of methods) {
+            const k = m.parser_type === 'manual_netjets' ? 'netjets' : m.has_link ? 'link' : m.parser_type && m.parser_type !== 'none' ? 'upload' : 'none';
+            how[k]++;
+            if (!m.has_future) noFuture.push(m.pilot_key);
+        }
         res.json({
-            pilots:         { total: totalPilots?.count || 0, withFutureSchedule: pilotsWithFuture?.count || 0, recentUploaders: recentUploaders?.count || 0, activeLast7: activeLast7?.count || 0 },
-            segments:       { total: totalSegs, byType: segsByType, manual: manualSegs?.count || 0 },
-            schedule:       { earliest: schedRange?.earliest, latest: schedRange?.latest, uniqueAirports: uniqueAirports?.count || 0 },
-            topAirports,
-            intel:          { total: intelTotal, byCategory: intelByCat, contributors: intelContribs?.count || 0 },
-            push:           { pilots: pushPilots?.count || 0 },
-            crossings:      { total: crossingsFound?.count || 0 },
-            weeklyUploads:  weeklyUploads.reverse(),
-            usage:          { viewCounts: viewUsage, dailyActive, totalOpens: totalOpens?.count || 0 },
+            pilots: { total: counts.pilots || 0, viewers: counts.viewers || 0, joined30: counts.joined30 || 0, active7: active.d7 || 0, active30: active.d30 || 0, joinsByWeek },
+            // Usage events count from when each was added: day:open and wrapped:open from 2026-12-11
+            features: {
+                calendar: ev['view:grid'] || null, list: ev['view:list'] || null, dayDetail: ev['day:open'] || null,
+                map: ev['view:map'] || null, crossings: ev['view:overlap'] || null, intelBrowse: ev['view:intel'] || null,
+                intelAdd: ev['intel:add'] || null, wrapped: ev['wrapped:open'] || null, shareLink: ev['share-link:create'] || null,
+                report: ev['report'] || null, upload: uploads30, manualFlight: manualAdds, friendsMade: friendsMade.n || 0,
+                opens: ev['app:open'] || null,
+            },
+            schedules: { how, withFuture: methods.length - noFuture.length, total: methods.length, noFuture, uploadsByWeek },
+            activity: { dailyActive, opensByWeek },
+            intel: { ...intel, byCategory: intelByCat, topAirports: intelTopAirports },
+            flights: { total: segTotals.flights || 0, manual: segTotals.manual || 0, uniqueAirports: uniqueAirports.n || 0, topAirports },
         });
-    }).catch(err => res.status(500).json({ error: err.message }));
+    } catch (err) { res.status(500).json({ error: err.message }); }
 });
 };

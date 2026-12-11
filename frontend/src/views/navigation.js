@@ -9,13 +9,14 @@
             if (modalId) document.getElementById(modalId).classList.remove('hidden');
         }
 
+        // Usage stats for Admin → Dashboard. The token says who it is; the server keeps known events only
+        // (routes/admin.js ANALYTICS_EVENT).
         function trackEvent(event) {
-            if (!myPilot && !myViewer) return; // skip admin
-            const key = myPilot || myViewerKey || 'unknown';
+            if ((!myPilot && !myViewer) || isDemo || !myToken) return; // skip admin and demo
             fetch(`${API_BASE}/analytics`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ pilot_key: key, event })
+                body: JSON.stringify({ token: myToken, event })
             }).catch(() => {});
         }
 

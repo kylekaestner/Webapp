@@ -110,6 +110,7 @@ GET  /api/notifications / PATCH /read
 GET  /api/push/vapid-key / POST /api/push/subscribe
 PUT  /api/pilots/:key/rotation            NetJets duty rotation (admin-or-self)
 PUT  /api/pilots/:key/tour-tail           NetJets per-tour tail + start airport (admin-or-self)
+POST /api/analytics                       usage event — token required, known event names only
 POST /api/reports                         send admin a problem report or request — token required (any account)
 GET  /api/admin/reports / DELETE /:id     admin only: read all reports / delete one
 GET  /api/health                          health check
@@ -142,7 +143,14 @@ Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", 
   - version, the deployed commit (`git log -1` read once at startup), Node version
   - the last 8 `console.error` messages, tokens and `u=` values masked (`_recentErrors` in server.js)
 
-Below those are the totals (flights, airports, active this week, Crew Intel tips), feature adoption, upload activity, Crew Intel by category, top airports and usage.
+Below those, the stats (`GET /api/admin/stats`, `renderAdminDashboard()`). Each section carries a line saying what its numbers mean. Percentages count real pilots only: view-only accounts and admin are left out.
+- **Cards**: pilots (and joins this month), active this week, pilots with flights ahead, Crew Intel tips.
+- **Feature Usage · Last 30 Days**: for each feature, how many of the pilots active in 30 days used it, and how often. Green = half or more, gray = under 1 in 5. From `usage_events` (app opens, views, `day:open`, `wrapped:open`, uploads, Intel adds, share links, reports), manual segments (Added a flight) and accepted friendships. `day:open` and `wrapped:open` only count from 2026-12-11.
+- **Schedules**: how each pilot's schedule gets in (calendar link = a `<key>_ics_url` setting, NetJets, file upload, nothing set up), and who has no flight or reserve ahead.
+- **File Uploads**, **Growth** (joins) and **Daily Active Pilots**: weekly or daily bars. Weeks are keyed by their Monday (UTC). Uploads come from `upload:*` events only, so calendar syncs aren't counted.
+- **Crew Intel**: tips, contributors, added this month, votes, categories, airports with the most tips. Then **Top Departure Airports**.
+
+**Usage events** (`POST /api/analytics`, `trackEvent()` in views/navigation.js): the body carries the login token, and the event is recorded for whoever it belongs to. Only `app:open`, `view:grid|list|map|overlap|intel`, `day:open` and `wrapped:open` are accepted (`ANALYTICS_EVENT`). Admin and demo don't send any. Uploads, Intel adds, share links and reports are logged server-side (`logEvent`). Before 2026-12-11 the endpoint took a bare pilot_key on trust. `tests/admin-stats.test.js`.
 
 **Friends tab** (`loadAdminFriends()`, `GET /api/admin/friendships`, admin only: every account with its `hidden_crew`, and every `friend_requests` row): pending requests across everyone, newest first, each with Accept (`POST /api/admin/friends`, which upgrades the pending row and notifies both) and Cancel (`DELETE /api/admin/friends`); then a card per pilot and per view-only account with their friends, view-only friends, whom they hide from their own view (friends only: a hidden non-friend is a leftover from before friendships and changes nothing), and "No friends yet" outlined. Edit opens the Edit User modal (loading the Users list first if the panel opened on this tab).
 

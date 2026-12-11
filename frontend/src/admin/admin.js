@@ -324,179 +324,124 @@ async function openAdminPanel(tab = 'users') {
             return html;
         }
 
+        // Dashboard stats (GET /api/admin/stats). Every section says what its numbers mean, and percentages
+        // are out of real pilots (view-only family accounts left out).
+        const _statCard = (title, sub, body) => `<div class="rounded-xl p-4 space-y-3" style="background:#111113;border:1px solid #1c1c1f">
+            <div><div class="text-[9px] font-black uppercase tracking-widest text-zinc-500">${title}</div>${sub ? `<div class="text-[10px] text-zinc-600 mt-0.5">${sub}</div>` : ''}</div>${body}</div>`;
+        const _statBar = (label, n, of, right, color, note) => {
+            const pct = of ? Math.round((n / of) * 100) : 0;
+            return `<div>
+                <div class="flex items-baseline justify-between gap-2 mb-1">
+                    <span class="text-[11px] font-black text-zinc-200">${label}</span>
+                    <span class="text-[11px] font-black text-zinc-300 whitespace-nowrap">${right}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-zinc-800 overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%;background:${color}"></div></div>
+                ${note ? `<div class="text-[9px] text-zinc-500 mt-1">${note}</div>` : ''}
+            </div>`;
+        };
+        // Weekly columns, oldest to newest, the count printed on each (8 weeks, empty weeks included)
+        function _statWeeks(rows, color, unit) {
+            const byStart = {};
+            for (const r of rows || []) byStart[r.week] = r;
+            const weeks = [];
+            // The server labels each week by its Monday (UTC), as YYYY-MM-DD
+            const now = new Date(), today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+            const thisMon = today - ((now.getUTCDay() + 6) % 7) * 86400000;
+            for (let i = 7; i >= 0; i--) {
+                const mon = new Date(thisMon - i * 7 * 86400000);
+                weeks.push({ n: byStart[mon.toISOString().slice(0, 10)]?.n || 0, label: `${mon.getUTCMonth() + 1}/${mon.getUTCDate()}` });
+            }
+            const max = Math.max(1, ...weeks.map(w => w.n));
+            return `<div class="flex items-end gap-1.5" style="height:64px">${weeks.map(w => `<div class="flex-1 flex flex-col items-center justify-end h-full" title="Week of ${w.label}: ${w.n} ${unit}">
+                    <span class="text-[9px] font-black text-zinc-400 mb-0.5">${w.n || ''}</span>
+                    <div class="w-full rounded-t" style="height:${Math.max(2, Math.round(w.n / max * 40))}px;background:${w.n ? color : '#27272a'}"></div>
+                </div>`).join('')}</div>
+                <div class="flex gap-1.5 mt-1">${weeks.map(w => `<span class="flex-1 text-center text-[8px] text-zinc-600">${w.label}</span>`).join('')}</div>`;
+        }
+
         function renderAdminDashboard(s, att) {
             const pane = document.getElementById('admin-dashboard-pane');
-            const totalPilots = s.pilots.total;
-            const totalFlights = (s.segments.byType.find(t => t.type === 'flight')?.count) || 0;
+            const P = s.pilots, F = s.features, S = s.schedules, I = s.intel;
+            const act = P.active30;
 
-            // Feature adoption rows
-            const features = [
-                { label: 'Schedule loaded', active: s.pilots.withFutureSchedule, total: totalPilots, icon: '📅', note: 'pilots with upcoming flights' },
-                { label: 'Uploaded recently', active: s.pilots.recentUploaders, total: totalPilots, icon: '⬆', note: 'uploads in last 30 days' },
-                { label: 'Crew Intel', active: s.intel.contributors, total: totalPilots, icon: '📖', note: `of ${totalPilots} pilots contributed` },
-                { label: 'Push notifications', active: s.push.pilots, total: totalPilots, icon: '🔔', note: 'pilots subscribed' },
-            ];
+            // ── Top cards
+            const cards = [
+                { label: 'Pilots', val: P.total, sub: `+${P.joined30} this month${P.viewers ? ` · ${P.viewers} view-only` : ''}`, color: '#3b82f6' },
+                { label: 'Active This Week', val: P.active7, sub: `of ${P.total} pilots opened the app (${act} in 30 days)`, color: '#f59e0b' },
+                { label: 'Schedules Ahead', val: S.withFuture, sub: `of ${S.total} pilots have flights coming up`, color: '#22c55e' },
+                { label: 'Crew Intel Tips', val: I.total || 0, sub: `+${I.added30 || 0} this month at ${I.airports || 0} airports`, color: '#a78bfa' },
+            ].map(c => `<div class="rounded-xl p-3.5" style="background:#111113;border:1px solid #1c1c1f">
+                <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:${c.color}">${c.label}</div>
+                <div class="text-2xl font-black text-white leading-none">${c.val}</div>
+                <div class="text-[9px] text-zinc-500 mt-1">${c.sub}</div>
+            </div>`).join('');
 
-            const featureRows = features.map(f => {
-                const pct = totalPilots ? Math.round((f.active / totalPilots) * 100) : 0;
-                const barColor = pct >= 60 ? '#22c55e' : pct >= 30 ? '#f59e0b' : '#ef4444';
-                return `<div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-[11px] font-black text-zinc-300">${f.icon} ${f.label}</span>
-                        <span class="text-[11px] font-black" style="color:${barColor}">${f.active} / ${totalPilots}</span>
-                    </div>
-                    <div class="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                        <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${barColor}"></div>
-                    </div>
-                    <div class="text-[9px] text-zinc-600 mt-1">${escapeHtml(f.note)}</div>
-                </div>`;
-            }).join('');
+            // ── Feature usage: of the pilots active in 30 days, how many used each feature
+            const feats = [
+                ['Calendar', F.calendar, 'Month grid. The home screen, so nearly everyone.'],
+                ['Day details', F.dayDetail, 'Tapped a day for legs, layovers and live status. Counted from Dec 11, 2026.'],
+                ['Live map', F.map, 'Watched crew fly, or looked back at routes.'],
+                ['Crossings', F.crossings, 'Checked when they\'ll overlap with friends: the crew-coordination core.'],
+                ['List', F.list, 'The list view of their schedule.'],
+                ['Crew Intel (read)', F.intelBrowse, 'Opened airport tips.'],
+                ['Crew Intel (added)', F.intelAdd, 'Wrote a tip. Contributors keep Intel worth opening.'],
+                ['Uploaded a schedule', F.upload, 'Sent a file by hand. Calendar-link and NetJets pilots don\'t need to.'],
+                ['Added a flight', F.manualFlight, 'Entered a commute, personal or missing leg themselves.'],
+                ['Share link', F.shareLink, 'Made a view-only link for family.'],
+                ['Year in Review', F.wrapped, 'Opened their Year in Review. Counted from Dec 11, 2026.'],
+                ['Contacted admin', F.report, 'Sent a problem or request.'],
+            ].map(([label, f, note]) => ({ label, pilots: f?.pilots || 0, uses: f?.uses || 0, note }))
+             .sort((a, b) => b.pilots - a.pilots || b.uses - a.uses);
+            const featRows = act ? feats.map(f => {
+                const pct = Math.round(f.pilots / act * 100);
+                const color = pct >= 50 ? '#22c55e' : pct >= 20 ? '#3b82f6' : '#71717a';
+                return _statBar(f.label, f.pilots, act, `${f.pilots} of ${act} · ${f.uses} use${f.uses === 1 ? '' : 's'}`, color, f.note);
+            }).join('') : '<div class="text-[10px] text-zinc-600">No activity in the last 30 days yet.</div>';
+            const featSub = `Of the ${act} pilot${act === 1 ? '' : 's'} who opened the app in the last 30 days, how many used each feature, and how often. Green: half or more use it. Gray: under 1 in 5. Worth a look, or worth explaining.${F.friendsMade ? ` ${F.friendsMade} new friendship${F.friendsMade === 1 ? '' : 's'} this month.` : ''}`;
 
-            // Crew intel category
+            // ── Schedules
+            const how = S.how, hTot = S.total || 1;
+            const howRows = [
+                ['Calendar link', how.link, '#3b82f6', 'Syncs on its own three times a day.'],
+                ['NetJets', how.netjets, '#a78bfa', 'Tours from the rotation, legs from live tracking.'],
+                ['File upload', how.upload, '#f59e0b', 'Only as current as their last upload.'],
+                ['Nothing set up', how.none, '#ef4444', 'No way in yet: likely stuck at signup.'],
+            ].filter(r => r[1]).map(([l, n, c, note]) => _statBar(l, n, hTot, `${n} of ${S.total}`, c, note)).join('');
+            const noFut = S.noFuture.length
+                ? `<div class="text-[10px] text-zinc-400"><span class="font-black text-amber-400">${S.noFuture.length} with nothing ahead:</span> ${S.noFuture.map(k => escapeHtml(PILOT_NAMES[k] || k)).join(', ')}. Their schedule ran out, a sync is failing, or they never added one.</div>`
+                : '<div class="text-[10px] text-emerald-400 font-bold">✓ Every pilot has something coming up</div>';
+
+            // ── Crew Intel
             const intelColors = { hotel: '#3b82f6', food: '#f59e0b', activity: '#22c55e', tip: '#a78bfa' };
-            const intelRows = s.intel.byCategory.length
-                ? s.intel.byCategory.map(c => {
-                    const pct = s.intel.total ? Math.round((c.count / s.intel.total) * 100) : 0;
-                    const color = intelColors[c.category] || '#52525b';
-                    return `<div class="flex items-center gap-2">
-                        <span class="w-16 text-[10px] font-black capitalize" style="color:${color}">${c.category}</span>
-                        <div class="flex-1 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                            <div class="h-full rounded-full" style="width:${pct}%;background:${color}"></div>
-                        </div>
-                        <span class="text-[10px] font-black text-zinc-500 w-6 text-right">${c.count}</span>
-                    </div>`;
-                }).join('')
-                : '<div class="text-[10px] text-zinc-600">No entries yet</div>';
+            const intelRows = (I.byCategory || []).map(c => _statBar(`<span class="capitalize">${escapeHtml(c.category)}</span>`, c.count, I.total, c.count, intelColors[c.category] || '#71717a', '')).join('');
+            const intelApts = (I.topAirports || []).map(a => `<span class="px-2 py-1 rounded-lg bg-zinc-800 text-[10px] font-black text-zinc-200">${escapeHtml(aptLabel(a.airport))} <span class="text-zinc-500">${a.count}</span></span>`).join(' ');
 
-            // Top airports
-            const maxAptCount = s.topAirports[0]?.count || 1;
-            const airportRows = s.topAirports.map((a, i) => {
-                const pct = Math.round((a.count / maxAptCount) * 100);
-                return `<div class="flex items-center gap-3">
-                    <span class="text-[10px] font-black text-zinc-500 w-4 text-right">${i + 1}</span>
-                    <span class="text-[11px] font-black text-white w-10">${a.airport}</span>
-                    <div class="flex-1 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                        <div class="h-full rounded-full bg-blue-600" style="width:${pct}%"></div>
-                    </div>
-                    <span class="text-[10px] text-zinc-500 w-6 text-right">${a.count}</span>
-                </div>`;
-            }).join('');
+            // ── Daily active, last 30 days
+            const days = [];
+            for (let i = 29; i >= 0; i--) {
+                const d = new Date(); d.setDate(d.getDate() - i);
+                const key = d.toISOString().slice(0, 10);
+                days.push({ key, n: (s.activity.dailyActive.find(r => r.day === key) || {}).pilots || 0 });
+            }
+            const maxDay = Math.max(1, ...days.map(d => d.n));
+            const avgDay = (days.reduce((a, d) => a + d.n, 0) / 30).toFixed(1);
+            const dayBars = `<div class="flex items-end gap-0.5" style="height:40px">${days.map(d => `<div class="flex-1 rounded-t" title="${d.key}: ${d.n} pilot${d.n === 1 ? '' : 's'}" style="height:${Math.max(2, Math.round(d.n / maxDay * 40))}px;background:${d.n ? '#3b82f6' : '#27272a'}"></div>`).join('')}</div>`;
 
-            // Schedule range display
-            const fmtD = iso => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
-            const schedStr = s.schedule.earliest && s.schedule.latest
-                ? `${fmtD(s.schedule.earliest)} → ${fmtD(s.schedule.latest)}`
-                : 'No schedule data';
-
-            // Weekly upload activity (sparkline-style text)
-            const uploadBar = s.weeklyUploads.map(w => {
-                const n = Math.min(w.uploads, 5);
-                const blocks = ['▁','▂','▃','▄','▅'];
-                return `<span title="Week ${w.week}: ${w.uploads} upload${w.uploads !== 1 ? 's' : ''}" style="color:${n > 2 ? '#3b82f6' : n > 0 ? '#1d4ed8' : '#27272a'};font-size:14px;line-height:1">${blocks[n - 1] || '▁'}</span>`;
-            }).join('');
+            const maxApt = s.flights.topAirports[0]?.count || 1;
+            const aptRows = s.flights.topAirports.map(a => _statBar(escapeHtml(aptLabel(a.airport)), a.count, maxApt, a.count, '#3b82f6', '')).join('');
 
             pane.innerHTML = `
                 ${_renderAdminOps(att)}
-
-                <!-- Stat cards -->
-                <div class="grid grid-cols-2 gap-2.5">
-                    ${[
-                        { label: 'Total Flights', val: totalFlights.toLocaleString(), sub: `${s.segments.manual} manual`, color: '#3b82f6' },
-                        { label: 'Airports Covered', val: s.schedule.uniqueAirports, sub: 'across all schedules', color: '#a78bfa' },
-                        { label: 'Active This Week', val: s.pilots.activeLast7, sub: `of ${totalPilots} accounts opened the app`, color: '#f59e0b' },
-                        { label: 'Crew Intel Tips', val: s.intel.total, sub: `across ${s.topAirports.length ? s.intel.byCategory.length : 0} categories`, color: '#22c55e' },
-                    ].map(c => `<div class="rounded-xl p-3.5" style="background:#111113;border:1px solid #1c1c1f">
-                        <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:${c.color}">${c.label}</div>
-                        <div class="text-2xl font-black text-white leading-none">${c.val}</div>
-                        <div class="text-[9px] text-zinc-600 mt-1">${c.sub}</div>
-                    </div>`).join('')}
-                </div>
-
-                <!-- Feature adoption -->
-                <div class="rounded-xl p-4 space-y-4" style="background:#111113;border:1px solid #1c1c1f">
-                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500">Feature Adoption</div>
-                    ${featureRows}
-                </div>
-
-                <!-- Upload activity -->
-                <div class="rounded-xl p-4" style="background:#111113;border:1px solid #1c1c1f">
-                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-3">Upload Activity · Last 8 Weeks</div>
-                    <div class="flex items-end gap-1 h-6">${uploadBar || '<span class="text-[10px] text-zinc-600">No data</span>'}</div>
-                    <div class="text-[9px] text-zinc-600 mt-2">Schedule coverage: ${schedStr}</div>
-                </div>
-
-                <!-- Crew intel -->
-                <div class="rounded-xl p-4 space-y-2.5" style="background:#111113;border:1px solid #1c1c1f">
-                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Crew Intel</div>
-                    ${intelRows}
-                </div>
-
-                <!-- Top airports -->
-                ${s.topAirports.length ? `<div class="rounded-xl p-4 space-y-2.5" style="background:#111113;border:1px solid #1c1c1f">
-                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Top Departure Airports</div>
-                    ${airportRows}
-                </div>` : ''}
-
-                <!-- View usage -->
-                ${renderUsageSection(s)}
+                <div class="grid grid-cols-2 gap-2.5">${cards}</div>
+                ${_statCard('Feature Usage · Last 30 Days', featSub, `<div class="space-y-3">${featRows}</div>`)}
+                ${_statCard('Schedules', 'How each pilot\'s schedule gets into CrewSync, and who has nothing coming up.', `<div class="space-y-3">${howRows || '<div class="text-[10px] text-zinc-600">No pilots yet</div>'}</div>${noFut}`)}
+                ${_statCard('File Uploads · Last 8 Weeks', 'Schedules sent by hand each week (calendar syncs aren\'t counted). Pilots who upload need one each bid period, so a quiet stretch late in the month means some schedules are about to run out.', _statWeeks(s.schedules.uploadsByWeek, '#f59e0b', 'uploads'))}
+                ${_statCard('Growth', `New pilots each week. ${P.joined30} joined in the last 30 days.`, _statWeeks(P.joinsByWeek, '#22c55e', 'joined'))}
+                ${_statCard('Daily Active Pilots · Last 30 Days', `Pilots who opened the app each day: ${avgDay} a day on average, ${P.active7} different pilots this week. A pilot checking in most days means CrewSync is part of their routine.`, dayBars)}
+                ${_statCard('Crew Intel', `${I.total || 0} tips from ${I.contributors || 0} pilot${I.contributors === 1 ? '' : 's'}, ${I.added30 || 0} added this month, ${I.votes || 0} votes. Tips at the airports crews actually lay over at are what make Intel worth opening.`,
+                    `<div class="space-y-2.5">${intelRows || '<div class="text-[10px] text-zinc-600">No tips yet</div>'}</div>${intelApts ? `<div><div class="text-[9px] font-black uppercase tracking-widest text-zinc-600 mb-1.5">Most tips</div><div class="flex flex-wrap gap-1.5">${intelApts}</div></div>` : ''}`)}
+                ${aptRows ? _statCard('Top Departure Airports', `${s.flights.total.toLocaleString()} flights across ${s.flights.uniqueAirports} airports (${s.flights.manual} added by hand).`, `<div class="space-y-2.5">${aptRows}</div>`) : ''}
             `;
-        }
-
-        function renderUsageSection(s) {
-            const u = s.usage;
-            if (!u) return '';
-
-            const viewLabels = { 'view:grid': 'Grid', 'view:list': 'List', 'view:map': 'Map', 'view:overlap': 'Crossings', 'view:intel': 'Crew Intel' };
-            const viewColors = { 'view:grid': '#3b82f6', 'view:list': '#a78bfa', 'view:map': '#22c55e', 'view:overlap': '#f59e0b', 'view:intel': '#f472b6' };
-            const maxViewCount = u.viewCounts[0]?.count || 1;
-
-            const viewRows = Object.keys(viewLabels).map(key => {
-                const row = u.viewCounts.find(r => r.event === key);
-                const count = row?.count || 0;
-                const pct = Math.round((count / maxViewCount) * 100);
-                const color = viewColors[key] || '#52525b';
-                return `<div class="flex items-center gap-3">
-                    <span class="text-[10px] font-black w-16" style="color:${color}">${viewLabels[key]}</span>
-                    <div class="flex-1 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                        <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${color}"></div>
-                    </div>
-                    <span class="text-[10px] font-black text-zinc-500 w-8 text-right">${count}</span>
-                </div>`;
-            }).join('');
-
-            // Daily active sparkline — last 30 days
-            const days30 = [];
-            const today = new Date();
-            for (let i = 29; i >= 0; i--) {
-                const d = new Date(today); d.setDate(today.getDate() - i);
-                const key = d.toISOString().slice(0, 10);
-                const row = u.dailyActive.find(r => r.day === key);
-                days30.push(row?.pilots || 0);
-            }
-            const maxDay = Math.max(...days30, 1);
-            const sparkBars = days30.map(v => {
-                const h = Math.max(2, Math.round((v / maxDay) * 20));
-                const color = v > 0 ? '#3b82f6' : '#1c1c1f';
-                return `<div style="width:6px;height:${h}px;background:${color};border-radius:2px;flex-shrink:0" title="${v} pilot${v !== 1 ? 's' : ''}"></div>`;
-            }).join('');
-
-            const hasData = u.viewCounts.length > 0 || u.totalOpens > 0;
-            if (!hasData) return `<div class="rounded-xl p-4" style="background:#111113;border:1px solid #1c1c1f">
-                <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-2">Feature Usage</div>
-                <div class="text-[10px] text-zinc-600">No usage data yet — pilots will start appearing here once they open the app.</div>
-            </div>`;
-
-            return `<div class="rounded-xl p-4 space-y-4" style="background:#111113;border:1px solid #1c1c1f">
-                <div class="flex items-center justify-between">
-                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-500">Feature Usage · Last 90 Days</div>
-                    <div class="text-[9px] text-zinc-600">${s.pilots.activeLast7} active last 7d · ${u.totalOpens} total opens</div>
-                </div>
-                <div class="space-y-2.5">${viewRows}</div>
-                <div>
-                    <div class="text-[9px] font-black uppercase tracking-widest text-zinc-600 mb-2">Daily Active Pilots · Last 30 Days</div>
-                    <div class="flex items-end gap-0.5 h-5">${sparkBars}</div>
-                </div>
-            </div>`;
         }
 
         let _editUserIsViewer = false;

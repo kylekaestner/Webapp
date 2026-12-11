@@ -16,6 +16,7 @@
         }
 
         function showDayDetail(dateKey) {
+            trackEvent('day:open');
             // Plus a westbound date-line crossing on its middle date (LAX Mon night -> SYD Wed morning), spent in the air.
             const dayEvents = segments.filter(s => s.departureTime && !s.cancelled && (flightLocalDate(s.departureTime, s.departureAirport) === dateKey
                 || (s.type === 'flight' && flightSkippedDates(s.departureTime, s.departureAirport, s.arrivalTime, s.arrivalAirport).includes(dateKey))));

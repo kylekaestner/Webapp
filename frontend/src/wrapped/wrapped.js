@@ -53,6 +53,7 @@
         }
 
         async function openWrapped() {
+            trackEvent('wrapped:open');
             if (!wrappedAvailable()) return;
             _markWrappedSeen();
             _wrappedPilotKey = myPilot || currentPilot;
