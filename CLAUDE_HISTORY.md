@@ -650,4 +650,4 @@ Kyle asked what Other / Not Listed actually did. A file no parser recognized set
 
 ## NetJets out of Beta (2026-12-11)
 
-Kyle took the Beta label off NetJets (signup, My Info, admin Edit User, the manual). Claude suggested waiting about two more weeks: no NetJets tracking fix since 12/6, but only three NetJets pilots, two on CC, so the rotation path and the CC PDF reading had little real use. Kyle chose to drop it now.
+Kyle took the Beta label off NetJets (signup, My Info, admin Edit User, the manual). Claude suggested waiting about two more weeks: no NetJets tracking fix since 12/6, but only three NetJets pilots, two on CC, so the rotation path and the CC PDF reading had little real use. Kyle chose to drop it now. The same day the manual and in-app help were brought up to date: link steps per airline, Sync in the bottom bar, the No schedule yet strip, Other sending unreadable files to admin, Republic's Long format, NetJets schedule required and CC as a PDF export, ON TOUR · APT, Report a Problem, and per-viewer crew colors.

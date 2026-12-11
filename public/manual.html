@@ -461,12 +461,20 @@
             <h3>How to upload</h3>
             <p><strong>Desktop:</strong> Use the upload section at the bottom of the left sidebar. Select the pilot from the dropdown (if you're an admin), then click "Upload Schedule" and choose your file.</p>
             <p><strong>Mobile:</strong> Tap the Upload button in the bottom nav bar. A sheet slides up with your upload options.</p>
+            <p><strong>Skipped it when you joined?</strong> Until your schedule is in, a <strong>No schedule yet</strong> strip at the top of your calendar has a button that opens the right place for your airline.</p>
+            <p><strong>Airline not listed?</strong> If you joined as Other / Not Listed, upload whatever export your scheduling system gives you (any file type). If CrewSync can't read it yet, your file goes to the admin automatically so support can be added.</p>
 
             <h3>Schedule reminder</h3>
             <p>If you upload files, including NetJets CC pilots, a Schedule Reminder appears in the app when a month is missing: next month's from the 23rd on, and the current month's if it was never uploaded. Pilots whose schedule syncs on its own don't get it.</p>
 
             <h3>Calendar link sync</h3>
-            <p>If your airline uses a calendar link, tap <strong>Sync Schedule</strong> in the upload section and paste the link once. After that, your schedule updates automatically three times a day.</p>
+            <p>If your airline uses a calendar link, tap <strong>Sync</strong> in the bottom bar (or <strong>⟳ Sync Schedule</strong> in the sidebar on a computer) and paste the link once. After that, your schedule updates automatically three times a day.</p>
+            <p>The Sync box shows how to get the link for your airline, and so does <strong>Don't have a link? How to get it</strong> under the link in My Info. There are two ways, depending on the airline:</p>
+            <ul>
+                <li><strong>Straight from the crew app</strong> (GoJet / RosterBuster): Settings → Calendar Sync → copy the link</li>
+                <li><strong>Through Apple Calendar</strong> (Delta / MiCrew, Atlas and Sun Country / eCrew): send your schedule to the iPhone's Calendar app, then Calendars → ⓘ next to that calendar → turn on Public Calendar → Share Link. Only iCloud calendars can be made public, so if you don't see Public Calendar, the calendar is under On My iPhone: send the schedule to an iCloud calendar instead</li>
+                <li><strong>American / MobileCCI and Southwest / CrewHub</strong>: use the app's own calendar link if it has one, otherwise the Apple Calendar way</li>
+            </ul>
 
             <h3>What happens after upload</h3>
             <ul>
@@ -523,19 +531,19 @@
             <h2>NetJets</h2>
             <p>NetJets has no schedule file to upload, so CrewSync works out your schedule another way. Your duty rotation sets your tour days, and your legs come from the flight plans filed on the aircraft you're flying.</p>
 
-            <div class="callout callout-amber">
-                NetJets tracking is in beta. A leg can show up late or wrong, and you can fix it by hand. Tell your admin if something looks off.
+            <div class="callout callout-zinc">
+                Legs come from live flight plans, so now and then one can show up late or wrong. You can fix it by hand, and if something looks off, use <strong>Report a Problem</strong> in your Profile.
             </div>
 
             <h3>Setting up</h3>
             <ul>
-                <li>Choose <strong>NetJets</strong> when you join, then pick 7 &amp; 7 or 8 &amp; 6 and your line, or CC and your program</li>
-                <li>On a CC schedule (52/60/72/76), pick <strong>CC</strong> and your program instead, and upload your monthly schedule email as a .pdf or .txt. A PDF can take up to a minute</li>
+                <li>Choose <strong>NetJets</strong> when you join, then pick 7 &amp; 7 or 8 &amp; 6 and your line. This step is required, since it's what makes your tour days</li>
+                <li>On a CC schedule (52/60/72/76), pick <strong>CC</strong> and your program instead. You can upload your monthly CC schedule (exported to PDF) right then or later. A PDF can take up to a minute to read</li>
                 <li>After that, upload each new CC month with the Upload button</li>
-                <li>To change any of this later, or if you skipped it, open your Profile, then <strong>My Info → Edit</strong>. Your airline is under <strong>Airline / Operator</strong> and your schedule is under <strong>Duty Rotation</strong></li>
+                <li>To change any of this later, open your Profile, then <strong>My Info → Edit</strong>. Your airline is under <strong>Airline / Operator</strong> and your schedule is under <strong>Duty Rotation</strong></li>
             </ul>
             <p>On a CC schedule, each day's code decides how it counts. Tour codes (X, X1–X9, R, I) are tour days. Training, travel and office days are working days but not tour days, and show as TRAINING, TRAVEL or OFFICE. PTO, vacation, sick, leaves and OFF count as days off. Tap a day to see what its code means.</p>
-            <p>Your duty days then show as <span class="chip" style="background:rgba(129,140,248,.15);color:#a5b4fc">ON TOUR</span> on the calendar. A CC pilot's days only appear for months that have been uploaded. The app reminds you when a month is missing: next month's from the 23rd on, and the current month's if it was never uploaded.</p>
+            <p>Your duty days then show as <span class="chip" style="background:rgba(129,140,248,.15);color:#a5b4fc">ON TOUR</span> on the calendar, or <strong>ON TOUR · JFK</strong> (with the airport) on a tour day away from home with no legs. A CC pilot's days only appear for months that have been uploaded. The app reminds you when a month is missing: next month's from the 23rd on, and the current month's if it was never uploaded.</p>
 
             <h3>Starting a tour</h3>
             <p>Tap any tour day, then <strong>Edit Tour</strong>. Enter your tail number (just the digits, like 742) and the airport where you're meeting the aircraft. Do this before your first leg, because a leg flown before the tail is saved can't be recovered. The app reminds you the evening before and on any tour day with no tail saved.</p>
@@ -616,6 +624,9 @@
             <h3>Updating your info</h3>
             <p>Moved, changed base, or switched airlines? Open your Profile, then <strong>My Info → Edit</strong>. You can change your crew base, home airport, and airline. A base change takes an effective date, and any trip in progress on that date keeps counting as your old base.</p>
 
+            <h3>Reporting a problem or asking for something</h3>
+            <p>Open your Profile, then <strong>Report a Problem or Request</strong> under Feedback. Write what's wrong or what you'd like, and send. The app attaches what the admin needs to look into it (app version, which screen and schedule you were on, your device), never your login link. There's no reply inside the app, so the admin will reach out if needed.</p>
+
             <h3>iOS PWA and link persistence</h3>
             <p>When you install the app to your home screen on iOS, Safari strips the <code class="text-xs bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-300">?u=</code> token from the URL. The app handles this automatically — it saves your token to local storage on your first visit, so opening from the home screen still signs you in.</p>
 
@@ -646,6 +657,7 @@
             <h3>Your Crew vs. Friends</h3>
             <p>Friends controls actual access — it's the only way to see another pilot's schedule at all. The toggle next to each friend's name just controls whether they show up in your own calendar and map, for decluttering.</p>
             <p>New friends show up automatically — as soon as a friendship exists, that person appears in your crew with no extra step. If you'd rather not see someone's schedule cluttering your view, turn off their toggle in the Friends list. This preference is saved to your account, so it stays the same no matter which device you open CrewSync on.</p>
+            <p>Every pilot has a color. If two of your friends' colors look too much alike, your app gives one of them a different color so you can tell them apart. That only changes what you see.</p>
 
             <div class="callout callout-zinc">
                 Admins can always see every pilot. View-only guests don't use friend requests — an admin connects them to the pilots they can see.
@@ -710,22 +722,22 @@
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-blue">ICS (MiCrew)</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">Delta Air Lines</td>
-                            <td class="py-2.5 text-zinc-400">Publish the MiCrew calendar and copy the subscription link</td>
+                            <td class="py-2.5 text-zinc-400">Send MiCrew to Apple Calendar, make that calendar public, and copy its Share Link</td>
                         </tr>
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-blue">ICS (MobileCCI)</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">American Airlines</td>
-                            <td class="py-2.5 text-zinc-400">Publish the MobileCCI calendar and copy the subscription link</td>
+                            <td class="py-2.5 text-zinc-400">MobileCCI's calendar link, or the Share Link of the Apple calendar it syncs to</td>
                         </tr>
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-blue">ICS (CrewHub)</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">Southwest Airlines</td>
-                            <td class="py-2.5 text-zinc-400">Publish the CrewHub calendar and copy the subscription link</td>
+                            <td class="py-2.5 text-zinc-400">CrewHub's calendar link, or the Share Link of the Apple calendar it syncs to</td>
                         </tr>
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-blue">ICS (eCrew)</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">Atlas Air, Sun Country Airlines</td>
-                            <td class="py-2.5 text-zinc-400">The calendar subscription link from eCrew</td>
+                            <td class="py-2.5 text-zinc-400">Send eCrew to Apple Calendar, make that calendar public, and copy its Share Link</td>
                         </tr>
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-purple">VCS (SkedPlus+)</span></td>
@@ -735,7 +747,7 @@
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-green">CSV</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">Republic Airways</td>
-                            <td class="py-2.5 text-zinc-400">Export from CrewPortal as CSV (Long format)</td>
+                            <td class="py-2.5 text-zinc-400">Export from CrewPortal as CSV, <strong>Long format</strong>. Other formats leave out the columns CrewSync reads</td>
                         </tr>
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-teal">Flight plans</span></td>
@@ -745,7 +757,7 @@
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-zinc">Other / Auto-detect</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">Not listed above</td>
-                            <td class="py-2.5 text-zinc-400">Upload any .ics, .vcs, or .csv export — the format is identified automatically on first upload</td>
+                            <td class="py-2.5 text-zinc-400">Upload any export (any file type). A known format is picked up automatically; one CrewSync can't read yet goes to the admin so support can be added</td>
                         </tr>
                     </tbody>
                 </table>
@@ -753,7 +765,7 @@
             <p class="text-xs text-zinc-500 mb-6">Each of these (except Other, which auto-detects from the file itself) is selected as a company on the <a href="/join" target="_blank">join page</a>, in My Info, or from the admin panel — picking a company shows only the schedule-input field that airline actually needs.</p>
 
             <div class="callout callout-blue">
-                <strong>Adding a new airline?</strong> If your scheduling system isn't listed, contact the admin. The app is designed to be extended — new parsers can be added without changing anything for existing pilots.
+                <strong>Adding a new airline?</strong> If your scheduling system isn't listed, join as Other / Not Listed and upload your export: an unreadable file reaches the admin on its own. You can also use <strong>Report a Problem</strong> in your Profile. The app is designed to be extended — new parsers can be added without changing anything for existing pilots.
             </div>
 
             <h3>Time zones in uploaded files</h3>
