@@ -101,6 +101,24 @@
             } catch(e) { return isoStr.substring(0, 10); }
         }
 
+        // Local dates strictly between a flight's local departure date and local arrival date. Empty for
+        // every flight except a westbound date-line crossing (LAX 22:30 Mon -> SYD 06:30 Wed), whose
+        // middle date exists at neither airport, but the pilot is in the air that whole day.
+        function flightSkippedDates(depIso, depApt, arrIso, arrApt) {
+            if (!depIso || !arrIso) return [];
+            const d0 = flightLocalDate(depIso, depApt), d1 = flightLocalDate(arrIso, arrApt);
+            const out = [];
+            if (!d0 || !d1 || d1 <= d0) return out;
+            const d = new Date(d0 + 'T12:00:00');
+            for (let i = 0; i < 3; i++) {
+                d.setDate(d.getDate() + 1);
+                const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                if (ds >= d1) break;
+                out.push(ds);
+            }
+            return out;
+        }
+
         // Returns a proper UTC Date for a flight time, accounting for airport timezone.
         // Times ending in Z are already UTC. Local times (Adam/Sam/Logan) are converted
         // using the airport's IANA timezone so browser timezone doesn't corrupt comparisons.

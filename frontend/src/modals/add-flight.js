@@ -120,28 +120,30 @@ let _blockUserEdited = false;
             return isNaN(h) ? null : Math.round(h * 60);
         }
 
-        // Returns the arrival date string (YYYY-MM-DD), adding a day only when
-        // the arrival UTC time is at or before the departure UTC time.
-        // Uses timezone-aware comparison so transpacific flights (e.g. SIN→SFO)
-        // where arrival local-time < departure local-time don't get a false +1 day.
+        // Returns the arrival date string (YYYY-MM-DD): the local arrival date that gives the shortest
+        // flight that still lands after it leaves. With both airports' timezones that is anywhere from the
+        // day before (AKL 00:30 Tue -> HNL 10:30 Mon) to two days after (LAX 22:30 Mon -> SYD 06:30 Wed).
+        // Without them it falls back to clock times: next day only when arrival is at or before departure.
+        function _shiftDate(date, n) {
+            const d = new Date(`${date}T12:00:00`);
+            d.setDate(d.getDate() + n);
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
         function inferArrDate(date, depTime, arrTime, dep, arr) {
             const depTz = airportTz(dep);
             const arrTz = airportTz(arr);
-            const _nextDay = () => {
-                const d = new Date(`${date}T12:00:00`);
-                d.setDate(d.getDate() + 1);
-                return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-            };
             if (depTz && arrTz) {
                 try {
                     const depUTC = localTimeToUTC(`${date}T${depTime}`, depTz);
-                    const arrUTC = localTimeToUTC(`${date}T${arrTime}`, arrTz);
-                    return arrUTC <= depUTC ? _nextDay() : date;
+                    for (const n of [-1, 0, 1, 2]) {
+                        const d = _shiftDate(date, n);
+                        if (localTimeToUTC(`${d}T${arrTime}`, arrTz) > depUTC) return d;
+                    }
                 } catch(e) { /* fall through */ }
             }
             const [dH, dM] = depTime.split(':').map(Number);
             const [aH, aM] = arrTime.split(':').map(Number);
-            return (aH * 60 + aM <= dH * 60 + dM) ? _nextDay() : date;
+            return (aH * 60 + aM <= dH * 60 + dM) ? _shiftDate(date, 1) : date;
         }
 
         function autoComputeBlockTime() {
@@ -157,7 +159,7 @@ let _blockUserEdited = false;
             const arrDate = inferArrDate(date, depTime, arrTime, dep, arr);
             const nextDay = arrDate !== date;
             const arrLbl = document.getElementById('add-arr-next-day-label');
-            if (arrLbl) arrLbl.textContent = nextDay ? '(next day)' : '';
+            if (arrLbl) arrLbl.textContent = !nextDay ? '' : arrDate < date ? '(day before)' : arrDate === _shiftDate(date, 2) ? '(2 days later)' : '(next day)';
             const depISO = `${date}T${depTime}:00`;
             const arrISO = `${arrDate}T${arrTime}:00`;
             let blockMin;

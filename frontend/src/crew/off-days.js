@@ -84,6 +84,8 @@
                         if (!t) return;
                         const ds = flightLocalDate(t, s.departure_airport) || t.slice(0, 10);
                         flying.add(ds);
+                        // A westbound date-line crossing also flies through the date between (LAX Mon night -> SYD Wed).
+                        if (s.type === 'flight') flightSkippedDates(t, s.departure_airport, s.arrival_time, s.arrival_airport).forEach(d => flying.add(d));
                         if (!allDatesMax || ds > allDatesMax) allDatesMax = ds;
                         if (!pilotMaxDate[k] || ds > pilotMaxDate[k]) pilotMaxDate[k] = ds;
                     }
@@ -374,6 +376,7 @@
                     } else {
                         const t = s.departure_time;
                         if (t) flying.add(flightLocalDate(t, s.departure_airport) || t.slice(0, 10));
+                        if (t && s.type === 'flight') flightSkippedDates(t, s.departure_airport, s.arrival_time, s.arrival_airport).forEach(d => flying.add(d)); // date-line middle date
                     }
                 });
                 pilotFlyingDates[k] = flying;
@@ -486,6 +489,7 @@
                     } else {
                         const t = s.departure_time;
                         if (t) flying.add(flightLocalDate(t, s.departure_airport) || t.slice(0, 10));
+                        if (t && s.type === 'flight') flightSkippedDates(t, s.departure_airport, s.arrival_time, s.arrival_airport).forEach(d => flying.add(d)); // date-line middle date
                     }
                 });
                 pilotFlyingDates[k] = flying;

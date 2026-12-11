@@ -97,9 +97,11 @@
                         }
                         // Flights that span midnight also appear on the END day's cell, not just
                         // the start day's -- see the matching redEye marker on the flight-item
-                        // block below for why that needs flagging. Scoped to exactly one extra day
-                        // (unlike reserve above) since a real flight leg never spans more than that.
-                        return s.type === 'flight' && arrLocal === dateKey && arrLocal !== depLocal;
+                        // block below for why that needs flagging. A westbound date-line crossing
+                        // (LAX Mon night -> SYD Wed morning) also shows on the date in between,
+                        // which exists at neither airport but is spent in the air.
+                        if (s.type !== 'flight') return false;
+                        return (arrLocal === dateKey && arrLocal !== depLocal) || (arrLocal > dateKey && dateKey > depLocal);
                     });
                     const isHard = dayEvents.some(e => e.type === 'hard');
                     const isSoft = dayEvents.some(e => e.type === 'soft');
@@ -217,7 +219,7 @@
                         const _depLocalDate = depAttr ? flightLocalDate(depAttr, depApt) : '';
                         const _arrLocalDate = arrAttr ? flightLocalDate(arrAttr, arrApt) : '';
                         const crossesMidnight = _depLocalDate && _arrLocalDate && _depLocalDate !== _arrLocalDate;
-                        const _isArrivalSide = crossesMidnight && dateKey === _arrLocalDate;
+                        const _isArrivalSide = crossesMidnight && dateKey !== _depLocalDate; // arrival day, or a date-line middle date
                         // No native title= here -- .flight-item already has its own custom hover
                         // tooltip (attachTooltips()'s onEnter below), and a native tooltip stacked
                         // on top of that one just collided with it. data-redeye instead lets that
@@ -393,7 +395,8 @@
                         // see its comment. Every day a "Long Call" block covers needs its own
                         // listing here too, not just the start day.
                         if (s.type === 'reserve') return dateKey >= depLocal && dateKey <= arrLocal;
-                        return s.type === 'flight' && arrLocal === dateKey && arrLocal !== depLocal;
+                        if (s.type !== 'flight') return false;
+                        return (arrLocal === dateKey && arrLocal !== depLocal) || (arrLocal > dateKey && dateKey > depLocal); // + date-line middle date, see the grid
                     });
                     const dateObj = new Date(year, month, d);
                     const dateLabel = dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });

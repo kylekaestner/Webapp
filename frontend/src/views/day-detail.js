@@ -16,7 +16,9 @@
         }
 
         function showDayDetail(dateKey) {
-            const dayEvents = segments.filter(s => s.departureTime && !s.cancelled && flightLocalDate(s.departureTime, s.departureAirport) === dateKey);
+            // Plus a westbound date-line crossing on its middle date (LAX Mon night -> SYD Wed morning), spent in the air.
+            const dayEvents = segments.filter(s => s.departureTime && !s.cancelled && (flightLocalDate(s.departureTime, s.departureAirport) === dateKey
+                || (s.type === 'flight' && flightSkippedDates(s.departureTime, s.departureAirport, s.arrivalTime, s.arrivalAirport).includes(dateKey))));
             const [yr, mo, dy] = dateKey.split('-');
             const dateObj = new Date(parseInt(yr), parseInt(mo) - 1, parseInt(dy));
             const dateLabel = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
