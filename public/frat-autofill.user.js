@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CrewSync FRAT Autofill
 // @namespace    https://crewsync.spiritjets.com/
-// @version      3.14
+// @version      3.15
 // @description  Prefills Date, Origin, Dest, Trip ID, PIC, SIC, Aircraft, TSA + risk questions from schedule, weather and airport data
 // @author       Kyle Kaestner
 // @match        https://prismsms.argus.aero/*
@@ -22,9 +22,18 @@
 
   const SERVER      = 'http://167.71.107.245:3000';
   const PILOT       = 'kyle';
-  // Added once the server started requiring a token on GET /api/pilots/:key (friends-system auth pass) --
-  // without it every fetch here returned an auth error and the panel showed no upcoming flights.
-  const TOKEN        = '[removed]';
+  // Your CrewSync login token (GET /api/pilots/:key needs it). Kept in Tampermonkey's own storage, never in this
+  // file: the file is public (GitHub, and served at /frat-autofill.user.js). Asked for once; paste the login link
+  // or just the token. Cleared again if the server rejects it, so the next load asks for a fresh one.
+  function crewsyncToken() {
+    let t = GM_getValue('crewsyncToken', '');
+    if (!t) {
+      const v = (prompt('FRAT autofill: paste your CrewSync login link (or token) once.') || '').trim();
+      t = (v.match(/[?&]u=([^&#\s]+)/) || [null, v])[1];
+      if (t) GM_setValue('crewsyncToken', t);
+    }
+    return t;
+  }
   const SIC_NAME    = 'Kaestner';
   const COMPANY_CAL = 'https://schedaero.avinode.com/mvc/api/calendars/main/5678';
 
@@ -406,8 +415,9 @@
   function fetchFlights() {
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({
-        method: 'GET', url: `${SERVER}/api/pilots/${PILOT}?token=${TOKEN}`, timeout: 10000,
+        method: 'GET', url: `${SERVER}/api/pilots/${PILOT}?token=${encodeURIComponent(crewsyncToken())}`, timeout: 10000,
         onload(r) {
+          if ([401, 403, 404].includes(r.status)) { GM_setValue('crewsyncToken', ''); return reject(new Error('CrewSync token rejected; reload to enter it again')); }
           try {
             const data = JSON.parse(r.responseText);
             // 24h lookback so same-day earlier legs are available for duty-period analysis
