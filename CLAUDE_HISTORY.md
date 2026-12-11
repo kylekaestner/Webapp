@@ -633,3 +633,7 @@ Getting ready for more pilots: there was no way to report a problem except texti
 ## Dashboard stats rework (2026-12-11)
 
 Kyle wanted better stats for growth: feature adoption and what it means, upload activity, Crew Intel. The old dashboard had problems. "Uploaded recently" and upload activity counted calendar syncs, since they read `segments.created_at`. "Push notifications" was always near zero, because push needs HTTPS and the droplet has none. Percentages counted view-only family accounts as pilots. And `POST /api/analytics` took any pilot_key with no login, so the usage numbers could be faked. Now events need the login token and a known name. Feature usage is reach among pilots active in 30 days, and every section says in a sentence what its numbers mean. Schedules show how each pilot's schedule arrives and who has nothing ahead, uploads count real uploads only, and Growth and Crew Intel get their own sections. Added the `day:open` and `wrapped:open` events.
+
+## Faster tests (2026-12-11)
+
+Kyle noticed deploys getting slower. The test step on the droplet took 43 s, almost all of it spent starting a whole copy of server.js once per test file (13 files on one CPU next to the live app). The two new HTTP test files added about 9 s of that. Now every file runs in one process (`--test-isolation=none`, Node 24): about 2 s locally, with 100/100 passing in normal and reverse file order. One assertion assumed it ran first ("exactly 1 active pilot") and now counts at least 1.

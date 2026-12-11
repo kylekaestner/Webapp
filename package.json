@@ -8,7 +8,7 @@
     "dev": "nodemon server.js",
     "build": "node scripts/build-frontend.js",
     "watch": "node scripts/build-frontend.js --watch",
-    "test": "node --test --test-force-exit \"tests/**/*.test.js\""
+    "test": "node --test --test-force-exit --test-isolation=none \"tests/**/*.test.js\""
   },
   "nodemonConfig": {
     "ignore": [
