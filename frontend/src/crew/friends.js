@@ -48,6 +48,7 @@
                 myIncomingRequests = data.incoming || [];
                 myOutgoingRequests = data.outgoing || [];
             } catch { /* leave whatever we had */ }
+            _resolveCrewColors(); // keep this viewer's crew colors apart (core/roster.js)
         }
 
         // One-time import of this pilot's pre-existing "Your Crew" toggle (below) as their

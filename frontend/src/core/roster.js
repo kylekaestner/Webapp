@@ -113,7 +113,7 @@
                         PILOT_NAMES[key]  = p.name || key;
                         PILOT_HOME[key]   = p.home_airport || p.base || '';
                         PILOT_ROLES[key]  = p.role || p.base || '';
-                        PILOT_COLORS[key] = p.color || _assignColor(key);
+                        PILOT_COLORS[key] = _ownColors[key] = p.color || _assignColor(key);
                         // Add pill buttons to DOM
                         const mobileBar = document.getElementById('mobile-pilot-bar');
                         if (mobileBar && !document.getElementById(`mpilot-${key}`)) {
@@ -144,6 +144,68 @@
                 _applyPilotPillVisibility();
                 _buildCrewVisibilityUI();
             } catch(e) { /* non-fatal — hardcoded list still works */ }
+        }
+
+        // ── Crew colors, per viewer ──────────────────────────────────────────────
+        // Every pilot has one color (pilots.color, or _assignColor below), the same for everyone.
+        // With many pilots, two of one viewer's friends can land on the same or a near-identical
+        // color. _resolveCrewColors() fixes it in each viewer's own app: self first, then friends
+        // oldest-first keep their own color unless it is too close to one already shown; a clash
+        // takes the _CREW_PALETTE color farthest from those. A new friend moves, the others don't.
+        // Display only: nothing is saved, and the pilot still sees their own color for themselves.
+        const _ownColors = {}; // pilot key -> their own color, as the directory gave it
+        // 11 colors, every pair >= 12 apart (OKLab x100), picked to be most distinct on the dark UI
+        const _CREW_PALETTE = ['#3b82f6', '#f97316', '#2dd4bf', '#ec4899', '#a3e635', '#d8b4fe',
+                               '#fdba74', '#e2e8f0', '#e879f9', '#22c55e', '#38bdf8'];
+        const _CREW_COLOR_MIN_DIST = 12; // below ~9 two colors read as the same at a glance
+        function _okLab(hex) {
+            const n = parseInt(String(hex).replace('#', ''), 16);
+            if (!/^#?[0-9a-f]{6}$/i.test(String(hex)) || isNaN(n)) return null;
+            const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+            const r = lin(n >> 16), g = lin((n >> 8) & 255), b = lin(n & 255);
+            const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+            const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+            const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+            return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+                    1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                    0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+        }
+        function _colorDist(a, b) {
+            const A = _okLab(a), B = _okLab(b);
+            if (!A || !B) return Infinity; // unreadable color: never counts as a clash
+            return 100 * Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
+        }
+        function _resolveCrewColors() {
+            if (isDemo || (!myPilot && !myViewer)) return; // demo's colors are fixed; admin sees everyone
+            const friends = myFriends.filter(f => !f.isViewer)
+                .sort((a, b) => String(a.since || '').localeCompare(String(b.since || '')))
+                .map(f => f.pilotKey);
+            const order = myPilot ? [myPilot, ...friends.filter(k => k !== myPilot)] : friends;
+            // Pass 1: who keeps their own color. Pass 2: replacements, kept clear of every kept
+            // color too, so a replacement never pushes out a later friend's own color.
+            const keys = order.filter(k => _ownColors[k]); // not in the roster (yet): skip
+            const kept = [], movers = new Set();
+            for (const key of keys) {
+                const own = _ownColors[key];
+                if (kept.some(c => _colorDist(c, own) < _CREW_COLOR_MIN_DIST)) movers.add(key);
+                else kept.push(own);
+            }
+            const shown = [...kept];
+            for (const key of keys) {
+                let color = _ownColors[key];
+                if (movers.has(key)) {
+                    let best = -1;
+                    for (const c of _CREW_PALETTE) {
+                        const d = Math.min(...shown.map(s => _colorDist(s, c)));
+                        if (d > best) { best = d; color = c; }
+                    }
+                    shown.push(color);
+                }
+                if (PILOT_COLORS[key] === color) continue;
+                PILOT_COLORS[key] = color;
+                const dot = document.querySelector(`#pilot-${key} > span`);
+                if (dot) dot.style.cssText = `background:${color}26;border:1px solid ${color}50;color:${color}`;
+            }
         }
 
         // Pick the first color from the palette not already used by any other pilot

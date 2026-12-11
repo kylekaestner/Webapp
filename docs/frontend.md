@@ -283,7 +283,9 @@ PILOT_COLORS = {
   drew: '#fb7185',   // rose-400
 }
 ```
-These live in the `pilots.color` DB column now (see "Pilot roster is fully DB-driven") — the object above is just the current values. Additional non-core pilots have colors defined inline; further pilots get `_dynamicColorPool` rotating palette. Hardcoded HTML uses these as rgba, e.g. `#3b82f6` → `rgba(59,130,246,0.15)` for avatar circle background.
+These live in the `pilots.color` DB column now (see "Pilot roster is fully DB-driven") — the object above is just the current values. A pilot without one gets the first unused color from `_assignColor()` (core/roster.js), then a hash once those run out. Colors are used as rgba, e.g. `#3b82f6` → `rgba(59,130,246,0.15)` for avatar circle background.
+
+**Per-viewer crew colors** (`_resolveCrewColors()`, core/roster.js, run at the end of every `loadFriends()`). A pilot's color is the same for everyone, so with many pilots two of one viewer's friends can match or nearly match. Each viewer's app fixes it for itself: self first, then friends oldest friendship first (`since`), keep their own color unless it is under 12 apart (OKLab ×100; pairs under ~9 read as the same) from one already kept. The rest take the `_CREW_PALETTE` color (11 colors, every pair ≥12 apart) farthest from everything shown. Replacements are picked after deciding who keeps theirs, so a replacement never pushes out a later friend's own color. A newly added friend is the one that moves. Display only, nothing saved: `_ownColors` holds each pilot's own color, and a pilot always sees their own color for themselves. Pilots don't pick colors. Skipped for admin (sees everyone) and demo (fixed colors).
 
 ## UI theme (server branch — aviation boarding pass style)
 
