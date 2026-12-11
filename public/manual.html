@@ -76,7 +76,7 @@
         <option value="wrapped">Year in Review</option>
         <option value="upload">Uploading Schedules</option>
         <option value="manual-flight">Adding Flights Manually</option>
-        <option value="netjets">NetJets (Beta)</option>
+        <option value="netjets">NetJets</option>
         <option value="notifications">Notifications</option>
         <option value="identity">Your Personal Link</option>
         <option value="friends">Friends</option>
@@ -105,7 +105,7 @@
         <div class="nav-group-label">Managing Data</div>
         <a class="nav-link" onclick="jumpTo('upload')">Uploading Schedules</a>
         <a class="nav-link" onclick="jumpTo('manual-flight')">Adding Flights Manually</a>
-        <a class="nav-link" onclick="jumpTo('netjets')">NetJets (Beta)</a>
+        <a class="nav-link" onclick="jumpTo('netjets')">NetJets</a>
 
         <div class="nav-group-label">Account</div>
         <a class="nav-link" onclick="jumpTo('notifications')">Notifications</a>
@@ -456,7 +456,7 @@
         <section id="upload" class="prose">
             <p class="text-[11px] font-black uppercase tracking-widest text-blue-500 mb-2">Managing Data</p>
             <h2>Uploading Schedules</h2>
-            <p>How your schedule gets here depends on your airline. Some use a file you upload, and others use a calendar link that syncs on its own. NetJets pilots don't upload legs at all — see <a onclick="jumpTo('netjets')" href="#netjets">NetJets (Beta)</a>.</p>
+            <p>How your schedule gets here depends on your airline. Some use a file you upload, and others use a calendar link that syncs on its own. NetJets pilots don't upload legs at all — see <a onclick="jumpTo('netjets')" href="#netjets">NetJets</a>.</p>
 
             <h3>How to upload</h3>
             <p><strong>Desktop:</strong> Use the upload section at the bottom of the left sidebar. Select the pilot from the dropdown (if you're an admin), then click "Upload Schedule" and choose your file.</p>
@@ -520,7 +520,7 @@
         <!-- NETJETS -->
         <section id="netjets" class="prose">
             <p class="text-[11px] font-black uppercase tracking-widest text-blue-500 mb-2">Managing Data</p>
-            <h2>NetJets (Beta)</h2>
+            <h2>NetJets</h2>
             <p>NetJets has no schedule file to upload, so CrewSync works out your schedule another way. Your duty rotation sets your tour days, and your legs come from the flight plans filed on the aircraft you're flying.</p>
 
             <div class="callout callout-amber">
@@ -529,7 +529,7 @@
 
             <h3>Setting up</h3>
             <ul>
-                <li>Choose <strong>NetJets (Beta)</strong> when you join, then pick 7 &amp; 7 or 8 &amp; 6 and your line</li>
+                <li>Choose <strong>NetJets</strong> when you join, then pick 7 &amp; 7 or 8 &amp; 6 and your line, or CC and your program</li>
                 <li>On a CC schedule (52/60/72/76), pick <strong>CC</strong> and your program instead, and upload your monthly schedule email as a .pdf or .txt. A PDF can take up to a minute</li>
                 <li>After that, upload each new CC month with the Upload button</li>
                 <li>To change any of this later, or if you skipped it, open your Profile, then <strong>My Info → Edit</strong>. Your airline is under <strong>Airline / Operator</strong> and your schedule is under <strong>Duty Rotation</strong></li>
@@ -738,9 +738,9 @@
                             <td class="py-2.5 text-zinc-400">Export from CrewPortal as CSV (Long format)</td>
                         </tr>
                         <tr>
-                            <td class="py-2.5 pr-4"><span class="chip chip-teal">Flight plans (Beta)</span></td>
+                            <td class="py-2.5 pr-4"><span class="chip chip-teal">Flight plans</span></td>
                             <td class="py-2.5 pr-4 text-zinc-400">NetJets</td>
-                            <td class="py-2.5 text-zinc-400">Nothing to export. See <a onclick="jumpTo('netjets')" href="#netjets">NetJets (Beta)</a>. CC pilots upload their monthly schedule email as .pdf or .txt</td>
+                            <td class="py-2.5 text-zinc-400">Nothing to export. See <a onclick="jumpTo('netjets')" href="#netjets">NetJets</a>. CC pilots upload their monthly CC schedule exported to PDF</td>
                         </tr>
                         <tr>
                             <td class="py-2.5 pr-4"><span class="chip chip-zinc">Other / Auto-detect</span></td>

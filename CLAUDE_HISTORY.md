@@ -647,3 +647,7 @@ Kyle also asked that pilots who skip the schedule step be told where to do it la
 ## Unread schedules kept for admin (2026-12-11)
 
 Kyle asked what Other / Not Listed actually did. A file no parser recognized set the pilot to `pending`, threw the file away, and showed the pilot a vague "didn't save" message. Nothing reached admin, and nothing showed `pending` anywhere. Most unknown formats won't match a parser, so Kyle wanted the data kept to write new parsers from, and to know who didn't get in. Now the server files a report with the file attached, and the pilot is told their file went to the admin. Other also takes any file type now (PDF included), and a link that yields no flights files what it returned, at most once a week. While checking this, the join page's link steps turned out to have lost their numbers (Tailwind's base styles strip list numbering), and the "either" steps began at 2 because the intro line counted. Both are fixed.
+
+## NetJets out of Beta (2026-12-11)
+
+Kyle took the Beta label off NetJets (signup, My Info, admin Edit User, the manual). Claude suggested waiting about two more weeks: no NetJets tracking fix since 12/6, but only three NetJets pilots, two on CC, so the rotation path and the CC PDF reading had little real use. Kyle chose to drop it now.

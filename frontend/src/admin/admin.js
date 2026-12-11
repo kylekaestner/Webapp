@@ -479,7 +479,7 @@ async function openAdminPanel(tab = 'users') {
               icsLabel: 'Calendar Share Link', icsHint: 'The Public Calendar link of the Apple calendar your eCrew schedule goes to (Calendar app → Calendars → ⓘ → Public Calendar → Share Link).' },
             // NetJets has no schedule feed, so no upload or sync (needsIcs: false; see
             // updateUploadSyncButtons(), isSyncPilot only matches 'schedaero'/'ics*'). Legs come from
-            // the saved tail, tour days from the rotation. Public on /join, labelled Beta.
+            // the saved tail, tour days from the rotation. Public on /join.
             // United: CCS+ calendar sharing, United ID + calendar password (profile/united-calendar.js), no link to paste.
             { icao: 'UAL',   dbCode: 'UAL', parser: 'ics_united',  needsIcs: true },
             { icao: 'EJA',   dbCode: 'EJA', parser: 'manual_netjets', needsIcs: false },
