@@ -320,18 +320,32 @@
         // actually reads, so editing them there silently did nothing. Now every pilot, old or
         // newly joined, goes through the exact same DB-backed registration path.
         // VALID_PILOTS is the same array reference -- always treat them as identical.
-        const PILOT_KEYS   = _isDemo ? ['alex','morgan','casey','jordan'] : [];
+        // Demo roster: one fake pilot per supported operation. Mirrors DEMO_PILOTS in lib/demo-data.js.
+        const _DEMO_ROSTER = [
+            ['alex', 'Alex Rivera', '#3b82f6', 'United · ORD', 'ORD'],
+            ['morgan', 'Morgan Tate', '#2dd4bf', 'Delta · ATL', 'ATL'],
+            ['jordan', 'Jordan Ellis', '#818cf8', 'American · PHL', 'PHL'],
+            ['casey', 'Casey Walsh', '#f97316', 'Southwest · DAL', 'DAL'],
+            ['riley', 'Riley Brooks', '#a3e635', 'SkyWest · SLC', 'BOI'],
+            ['taylor', 'Taylor Nguyen', '#f472b6', 'Republic · IND', 'IND'],
+            ['quinn', 'Quinn Harper', '#facc15', 'GoJet · STL', 'STL'],
+            ['avery', 'Avery Stone', '#c084fc', 'Atlas Air · CVG', 'CVG'],
+            ['reese', 'Reese Calder', '#f87171', 'Sun Country · MSP', 'DSM'],
+            ['blake', 'Blake Monroe', '#e2e8f0', 'NetJets · BNA', 'BNA'],
+        ];
+        const _demoMap = i => Object.fromEntries(_DEMO_ROSTER.map(r => [r[0], r[i]]));
+        const PILOT_KEYS   = _isDemo ? _DEMO_ROSTER.map(r => r[0]) : [];
         const VALID_PILOTS = PILOT_KEYS;
 
         // PILOT_COLORS / PILOT_NAMES / PILOT_ROLES / PILOT_HOME are plain objects, populated by
         // _syncPilotRoster() (see above) for a real session, or the fake demo roster below.
         const PILOT_COLORS = _isDemo
-            ? { alex: '#3b82f6', morgan: '#2dd4bf', casey: '#f97316', jordan: '#818cf8' }
+            ? _demoMap(2)
             : {};
         // Rotating palette for any pilot without a `color` set in the DB
         const hiddenPilots = new Set(); // pilot keys toggled off in the map legend
         const PILOT_NAMES = _isDemo
-            ? { alex: 'Alex Rivera', morgan: 'Morgan Tate', casey: 'Casey Walsh', jordan: 'Jordan Ellis' }
+            ? _demoMap(1)
             : {};
         function shortName(full) {
             if (!full) return full;
@@ -339,9 +353,9 @@
             return parts.length < 2 ? parts[0] : parts[0] + ' ' + parts[parts.length - 1][0] + '.';
         }
         const PILOT_ROLES = _isDemo
-            ? { alex: 'Major · ORD', morgan: 'Major · ATL', casey: 'Low-Cost · DEN', jordan: 'Major · JFK' }
+            ? _demoMap(3)
             : {};
         const PILOT_HOME = _isDemo
-            ? { alex: 'ORD', morgan: 'ATL', casey: 'DEN', jordan: 'JFK' }
+            ? _demoMap(4)
             : {};
 

@@ -51,7 +51,7 @@ Current behavior only. Past bugs and why things were built this way: `CLAUDE_HIS
 ```js
 PILOT_KEYS / VALID_PILOTS   // same array ref; starts EMPTY for a real session, populated
                              // entirely by _syncPilotRoster() from /api/pilots-directory
-                             // (demo mode still starts with its 4 fake fixture pilots)
+                             // (demo mode starts with its 10 fake pilots, _DEMO_ROSTER)
 PILOT_HOME   // { [key]: homeAirport } -- populated from DB by _syncPilotRoster()
              // (data.home_airport || PILOT_HOME[key]) is the safe pattern
 pilotsCache  // { [pilotKey]: apiResponse } -- populated lazily; persists for session
@@ -333,9 +333,13 @@ Opens for every pilot on `WRAPPED_OPENS` (2026-12-15); before that only admin an
 
 ## Demo mode (`/demo` route)
 
-`demo-data.js` generates fake pilots (`alex`, `morgan`, `casey`, `jordan`). `GET /api/demo/pilots/:key` calls `buildDemoSegments()` fresh on every request (never cached at module load).
+`lib/demo-data.js` has one fake pilot per supported operation: United (alex), Delta (morgan), American (jordan), Southwest (casey), SkyWest (riley), Republic (taylor), GoJet (quinn), Atlas Air (avery), Sun Country (reese), NetJets (blake). Each carries its real `parser_type`/`airline_code`, so per-airline behavior works (NetJets ON TOUR days, EJA tails). `tests/demo-data.test.js` fails if a join-form operation has no demo pilot. The frontend roster (`_DEMO_ROSTER` in core/state.js) must list the same pilots.
 
-**Three-month window** (previous/current/next month relative to the server's own UTC clock, concatenated) — avoids a server/visitor month-boundary mismatch near midnight UTC. `anchorForMonthOffset(n)` returns the 15th of month `n`; `buildForAnchor(ANCHOR, idStart)` builds one month's segments for all four pilots (`idStart` keeps ids unique across the three calls: 1000/2000/3000).
+**Invented, modeled on real exports.** The trips copy only the shape of each operation's real schedules: legs a day, report times, red-eyes, reserve blocks, commutes, and what the tail field holds (Delta and GoJet show the aircraft type, American, Southwest and Republic show none). No flight number, routing or date from a real pilot. The repo is public: never paste real schedule data in here.
+
+**No `hard`/`soft` days.** Those are Kyle's Schedaero types. A day off is a day with nothing on it, the same as every real airline schedule.
+
+**Window and stability.** `GET /api/demo/pilots/:key` calls `buildDemoSegments()` on every request. Each pilot repeats a fixed cycle of trips counted from `EPOCH`, so the schedule is the same on every visit, and the window runs from a week before last month to a week after next month (covers a server/visitor month-boundary mismatch). Arrival times come from departure + block time through each airport's zone (`TZ` map; a missing airport throws). The NetJets pilot's tours follow `NETJETS_ROTATION` (7 on/7 off), and `demoPilotExtras()` adds the matching `rotation_history` and `tour_tails`.
 
 **Identity display**: no login token, so `myPilot`/`myViewer` are both falsy — same state as admin. `_applyIdentityUI()` checks `isDemo` before falling back to the admin label, showing "Demo" instead. Check `isDemo` the same way for any new identity-driven UI text.
 

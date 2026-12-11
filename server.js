@@ -13,7 +13,7 @@ const { execFile } = require('child_process');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const { getDB, generateToken, pruneFlightLog } = require('./lib/db');
-const { DEMO_PILOTS, buildDemoSegments } = require('./lib/demo-data');
+const { DEMO_PILOTS, buildDemoSegments, demoPilotExtras } = require('./lib/demo-data');
 const swim = require('./lib/swim');
 const stdds = require('./lib/stdds');
 const tfms = require('./lib/tfms');
@@ -1272,7 +1272,7 @@ require('./routes/pilots')(app, { SCHEDAERO_SAVED, getDB, _resolvePilotToken, _c
 require('./routes/social')(app, { maskedSchedaeroCreds, getDB, _resolvePilotToken, _getFriendsData, VIEWER_PENDING_LIMIT, _unhideFromEachOther, _notifyPilot, pushToAll, requireKyle, getSchedaeroCreds, isSchedaeroUrl, saveSchedaeroCreds, requireSettingsAccess, _resolveIntelAuthor, WRAPPED_OPENS, WRAPPED_PREVIEW, _wrappedAll, wrappedCrossings, _wrappedHelpers, _airportCities, wrappedPercentiles, _shareLinkOwner, _shareLinkJson, cleanText, SHARE_LINK_LIMIT, generateToken, logEvent });
 require('./routes/admin')(app, { getDB, _resolvePilotToken, _getFriendsData, _unhideFromEachOther, _notifyPilot, express, _stuckDueSnapshot, tfms, netjets, _getOnDutyNetjetsPilots, tfdm, _liveCache, rosterPwOk, ROSTER_COOKIE, rosterAuth, cleanText, generateToken, rosterCookieOk, path, ejaFlightNumber, norm3Airport, _tfmsLegCancelled, _tfmsLegArrived, _tfmsLegFlown, _lookupTzForAirport, resolveNetjetsLegsForDisplay, _tfmsOnlyFlownLegs, _collapseSameDepartureLegs, localTZToUTC, _njLegFor, _njLegDone, _njFlyingLeg, _njHiddenReason, PORT, escHtml, upload, requireAdmin, _netjetsTourStartServer, getSchedaeroStatus: () => _schedaeroStatus, swim, stdds, fs, _errorTimes, _recentErrors, adsbStatus, pollerStatus: () => _pollerStatus() });
 require('./routes/live')(app, { express, _resolvePilotToken, getDB, _earlyLandings, sameAirport, isParked, parkedForLeg, _liveCache, tfms, tfdm, _everAirborneOrigin, _parkedOrigin, _njLegFor, NJ_CALLSIGN_RE, legOverFrom, _tfmsLegFlown, _everAirborneCallsigns, airborneForLeg, _njLegDone, _njFlyingLeg, _njLegGate, swim, unparkIfNewLeg, stdds, matchesExpectedOrigin, unpark, markAirborne, norm3Airport, ADSB_CACHE_TTL, LIVE_TTL, fetchLivePosition, _callsignToHex, _posTrail, _flightState, processPositionUpdate, _trailSeedPromise, _swimTrailBackfilled, fetchAdsbPosition, _airportCities, _aptCoords });
-require('./routes/pages')(app, { path, sendAppHtml, DEMO_PILOTS, buildDemoSegments, getDB, cleanText, generateToken, cleanAirport });
+require('./routes/pages')(app, { path, sendAppHtml, DEMO_PILOTS, buildDemoSegments, demoPilotExtras, getDB, cleanText, generateToken, cleanAirport });
 
 // Error pages (lib/error-pages.js). A login link that no longer resolves lands here from the app (core/identity.js).
 // Anything no route answered: JSON for /api/, the branded 404 page for everything else.

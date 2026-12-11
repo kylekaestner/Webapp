@@ -4,7 +4,7 @@
 const ROOT = require('path').join(__dirname, '..');
 module.exports = function register(app, deps) {
     const {
-        path, sendAppHtml, DEMO_PILOTS, buildDemoSegments, getDB, cleanText,
+        path, sendAppHtml, DEMO_PILOTS, buildDemoSegments, demoPilotExtras, getDB, cleanText,
         generateToken, cleanAirport,
     } = deps;
 
@@ -58,7 +58,7 @@ app.get('/api/demo/pilots/:pilotKey', (req, res) => {
     const pilot = DEMO_PILOTS[key];
     if (!pilot) return res.status(404).json({ error: 'Demo pilot not found' });
     const segments = buildDemoSegments()[key] || [];
-    res.json({ ...pilot, segments });
+    res.json({ ...pilot, ...demoPilotExtras(key, segments), segments });
 });
 
 // Join: create a new pilot
