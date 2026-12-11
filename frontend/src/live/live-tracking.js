@@ -107,6 +107,7 @@
             let arcRemoved = false;
             let missCount = 0;
             let _lastFix = null; // [lat, lon] of the last position this tracker got
+            let _wasOutOfCoverage = false;
             // Set ONLY by this poller's own real, found+airborne fix -- never from the server's
             // historical hint (see serverConfirmedAirborne below). This is what gates the one-time
             // removeArc()/showIcon() transition, and must only ever flip true when THIS poller has
@@ -397,13 +398,18 @@
                         // poller's own real found+airborne fix below.
                         if (d.hasBeenAirborne) serverConfirmedAirborne = true;
                         const confirmedAirborne = hasBeenAirborne || serverConfirmedAirborne;
-                        // Out of coverage, not landed: the last fix was over 200 mi from the destination and the leg isn't due
-                        // for another 30 min. The FAA feeds stop at US airspace and ADS-B has no receivers mid-ocean, so a
-                        // LAX->SYD or LAX->HNL goes quiet for hours; a ~5 min gap used to call it landed early. It keeps its
-                        // arc and waits for a fix, the airline's touchdown time, or its arrival time (below).
+                        // Out of coverage, not landed: airborne, the leg isn't due for another 30 min, and the last fix was over
+                        // 200 mi from the destination, or this tracker has no fix at all (opened or redrawn mid-flight). The FAA
+                        // feeds stop at US airspace and ADS-B has no receivers mid-ocean, so a LAX->SYD or LAX->HNL goes quiet
+                        // for hours; a ~5 min gap used to call it landed early. It keeps its arc and waits for a fix, the
+                        // airline's touchdown time, a parked report, or its arrival time (below).
                         const _effArrIn = _effArrMs ? (_effArrMs - Date.now()) / 60000 : -Infinity;
-                        const _outOfCoverage = confirmedAirborne && _lastFix && arrCoords && _effArrIn > 30
-                            && haversineMi(_lastFix[0], _lastFix[1], arrCoords[0], arrCoords[1]) > 200;
+                        const _outOfCoverage = confirmedAirborne && arrCoords && _effArrIn > 30
+                            && (!_lastFix || haversineMi(_lastFix[0], _lastFix[1], arrCoords[0], arrCoords[1]) > 200);
+                        // Misses piled up out of coverage don't count once the leg is near its arrival: start the count
+                        // over, or the first poll inside 30 min would call it landed at once.
+                        if (_outOfCoverage) _wasOutOfCoverage = true;
+                        else if (_wasOutOfCoverage) { _wasOutOfCoverage = false; missCount = 1; }
                         // Lost signal after being airborne — remove the remaining arc, but only after
                         // a few consecutive misses (same threshold as the other miss-handling below).
                         // A single missed poll is routine (the server races two ADS-B sources and either

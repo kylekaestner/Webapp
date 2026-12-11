@@ -28,3 +28,6 @@ scratch/
 
 # Server caches (lib/paths.js), rebuilt automatically
 cache/
+
+# Claude Code local settings: per-machine permissions, can hold private links and commands
+.claude/settings.local.json

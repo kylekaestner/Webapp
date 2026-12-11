@@ -10,6 +10,11 @@ function legLookbackMs(depMs, arrMs, base) {
 }
 module.exports.legLookbackMs = legLookbackMs;
 
+// Past the normal 8 h, a long-haul leg is mostly over open ocean where ADS-B has nothing: ask the rate-limited
+// ADS-B sources at most every 2 min for it, not every 15 s pass.
+const LONG_HAUL_ADSB_EVERY_MS = 2 * 60 * 1000;
+const _longHaulAdsbAt = {};
+
 module.exports.init = function init(deps) {
 const {
     getDB, SWIM_LOOKAHEAD_MS, fetchAdsbPosition, swim, stdds, tfms,
@@ -88,6 +93,11 @@ async function runActiveFlightPoller() {
                             if (!isNaN(arrUTC)) lookback = legLookbackMs(depUTC.getTime(), arrUTC.getTime(), POLLER_LOOKBACK_MS);
                         }
                         inAdsbWindow = diffMs <= lookback && diffMs >= -ADSB_LOOKAHEAD_MS;
+                        if (inAdsbWindow && diffMs > POLLER_LOOKBACK_MS) {
+                            const key = row.flight_number + '|' + row.departure_time;
+                            if (now.getTime() - (_longHaulAdsbAt[key] || 0) < LONG_HAUL_ADSB_EVERY_MS) inAdsbWindow = false;
+                            else _longHaulAdsbAt[key] = now.getTime();
+                        }
                         inSwimWindow = diffMs <= lookback && diffMs >= -SWIM_LOOKAHEAD_MS;
                     }
                 }

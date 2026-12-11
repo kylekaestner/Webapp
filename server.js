@@ -929,7 +929,7 @@ function importSchedaeroEvents(db, pilotId, events, month, year) {
 const {
     _liveCache, LIVE_TTL, ADSB_CACHE_TTL, _posTrail, _trailSeedPromise, _flightState,
     _callsignToHex, _parkedCallsigns, _parkedAt, _parkedOrigin, markParked, legOverFrom,
-    unpark, unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, isParkedForOrigin,
+    unpark, unparkIfNewLeg, parkedForLeg, airborneForLeg, airborneBeforeArr, isParked, isParkedForOrigin,
     _swimTrailBackfilled, _earlyLandings, _everAirborneCallsigns, _everAirborneAt, markAirborne, _everAirborneOrigin,
     processPositionUpdate, fetchAdsbPosition, resolveRouteWaypoints, matchesExpectedOrigin, fetchLivePosition, _stuckDueSnapshot,
     deriveServerCallsign, ADSB_LOOKAHEAD_MS, SWIM_LOOKAHEAD_MS, POLLER_LOOKBACK_MS, _routeDurations, _routeDurationRecorded,
@@ -1423,7 +1423,7 @@ if (TEST) module.exports = {
     parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS,
     parseCSV, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,
     normalizeTime, parseBlockToMinutes, formatICSDatetime, localTZToUTC, _reservesToBaseTime, ECREW_IATA_ALIASES, _matchSyncedSegments, schedaeroSyncMonths,
-    unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, markParked, unpark,
+    unparkIfNewLeg, parkedForLeg, airborneForLeg, airborneBeforeArr, isParked, markParked, unpark,
     _njDepartedMs, _tfmsLegFlown, _tfmsLegFlownNear, _tfmsLegCancelled, _tfmsPlanFor,
     _netjetsTailElsewhere, _netjetsUpcomingChain, _tfmsOnlyFlownLegs, _findExistingNetjetsLeg, _njChainStart,
     _njLegDone, _netjetsRowTimes, _njHiddenReason, _isLastLegRefile, _tfmsLegArrived, _tourStartDateForServer, _resolveRotationAtServer,

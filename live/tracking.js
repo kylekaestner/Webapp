@@ -295,6 +295,9 @@ function unparkIfNewLeg(cs, origin, depMs = null) {
 // flight, so on a day with the same number and the same origin twice, the earlier flight's park or
 // sighting can't make the later leg look done or flown. No departure given = no check, as before.
 function parkedForLeg(cs, depMs) { return depMs == null || (_parkedAt[cs] || 0) >= depMs - 5 * 60000; }
+// Same idea from the arrival end, when only arrMs is known: a sighting more than 22 h before it (the longest blocks)
+// is an earlier day's flight on this number, e.g. one restored from disk after a restart.
+function airborneBeforeArr(cs, arrMs) { return !arrMs || (_everAirborneAt[cs] || 0) >= arrMs - AIRBORNE_TTL_MS; }
 function airborneForLeg(cs, depMs) { return depMs == null || (_everAirborneAt[cs] || 0) >= depMs - 90 * 60000; }
 function isParked(cs) {
     if (!_parkedCallsigns.has(cs)) return false;
@@ -953,7 +956,7 @@ async function _fetchLivePositionRaw(callsign, expectedOrigin, expectedDest, arr
     // Once this flight has flown, no position means landed or out of coverage, not "waiting to depart":
     // that goes through the error path, which tells the app it flew. NetJets legs are already gated.
     if (swimHit?.hasRoute && matchesExpectedOrigin(swimHit, expectedOrigin)
-        && (isNetjets || !_everAirborneCallsigns.has(String(callsign).toUpperCase()))) return swimHit;
+        && (isNetjets || !(_everAirborneCallsigns.has(String(callsign).toUpperCase()) && airborneBeforeArr(String(callsign).toUpperCase(), arrMs)))) return swimHit;
     if (adsbErr) throw adsbErr;
     noteNoPosition(callsign);
     return withTfdmInfo(withEverAirborne(applyCallsignGroundState(adsbHit, callsign, 'adsb'), callsign), callsign, expectedOrigin);
@@ -1111,7 +1114,7 @@ function _crossOperatorRouteDurationMin(db, origin, dest) {
 return {
     _liveCache, LIVE_TTL, ADSB_CACHE_TTL, _posTrail, _trailSeedPromise, _flightState,
     _callsignToHex, _parkedCallsigns, _parkedAt, _parkedOrigin, markParked, legOverFrom,
-    unpark, unparkIfNewLeg, parkedForLeg, airborneForLeg, isParked, isParkedForOrigin,
+    unpark, unparkIfNewLeg, parkedForLeg, airborneForLeg, airborneBeforeArr, isParked, isParkedForOrigin,
     _swimTrailBackfilled, _earlyLandings, _everAirborneCallsigns, _everAirborneAt, markAirborne, _everAirborneOrigin,
     processPositionUpdate, fetchAdsbPosition, resolveRouteWaypoints, matchesExpectedOrigin, fetchLivePosition, _stuckDueSnapshot,
     deriveServerCallsign, ADSB_LOOKAHEAD_MS, SWIM_LOOKAHEAD_MS, POLLER_LOOKBACK_MS, _routeDurations, _routeDurationRecorded,

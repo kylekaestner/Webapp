@@ -317,7 +317,7 @@ app.get('/api/live-position', async (req, res) => {
         // _everAirborneCallsigns) records -- same reasoning as withEverAirborne() above applies
         // here too: an all-sources-failed poll right after a STDDS/SWIM-tracked flight lands
         // should still know it already flew.
-        const hasBeenAirborne = !!(lastHex && _flightState[lastHex]?.hasBeenAirborne) || _everAirborneCallsigns.has(callsign);
+        const hasBeenAirborne = !!(lastHex && _flightState[lastHex]?.hasBeenAirborne) || (_everAirborneCallsigns.has(callsign) && airborneForLeg(callsign, sinceUnixSec ? sinceUnixSec * 1000 : null));
         return res.json({ found: false, hadTrail, hasBeenAirborne });
     }
 
