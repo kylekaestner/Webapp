@@ -597,3 +597,7 @@ Pre-commit review: fixed Traveler-to-Pilot conversion retaining the reserved rol
 Follow-up review: disabled the legacy friendship import for viewers/travelers and marked all newly joined accounts as already migrated, preventing automatic acceptance of arbitrary friendships. Added API regression coverage and Traveler arrival-time validation in the flight form.
 
 Fixed admin Add Flight category selection to follow the recipient dropdown rather than the currently viewed calendar. Changing recipients immediately refreshes available categories; regression tests cover both Pilot-to-Traveler and Traveler-to-Pilot recipient switches.
+
+## 2026-12-10 - Pull request CI
+
+Added GitHub Actions checks for pull requests, pushes to server, and manual dispatches: install the lockfile dependencies on Node.js 24/Ubuntu, run tests, build the frontend, and reject generated-file drift. Jobs have read-only repository permissions, no saved Git credentials, a timeout, and cancel superseded runs. CI needs no production or FAA credentials.

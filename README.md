@@ -36,6 +36,13 @@ npm run dev        # nodemon (auto-restart)
 
 Server starts on port 3000. Database auto-initializes on first run.
 
+### Pull request checks
+
+`.github/workflows/ci.yml` runs on pull requests, pushes to `server`, and manual dispatches. It uses Node.js 24 on Ubuntu, installs dependencies with `npm ci`, runs `npm test`, builds the frontend, and checks that the generated frontend files are committed. Before pushing frontend changes, run `npm run build` and include the generated files in your commit.
+
+The tests use temporary databases and disable live FAA connections; no production credentials are needed. Commit and push the workflow to enable the checks. To require a passing check before merging, add **Tests and frontend build** as a required status check in the repository's branch protection or ruleset settings.
+
+
 ---
 
 ## Features
