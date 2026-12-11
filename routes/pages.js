@@ -73,15 +73,15 @@ app.post('/api/join', async (req, res) => {
     const baseKey = String(firstName).trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'pilot';
     const token = generateToken();
     const safeRole    = cleanText(role, 40);
-    const safeParser  = (String(parserType || 'other').trim().match(/^[a-z0-9_]{1,40}$/) || ['other'])[0];
-    const safeCode    = cleanText(airlineCode, 8).toUpperCase();
+    const safeParser  = safeRole === 'traveler' ? 'none' : (String(parserType || 'other').trim().match(/^[a-z0-9_]{1,40}$/) || ['other'])[0];
+    const safeCode    = safeRole === 'traveler' ? '' : cleanText(airlineCode, 8).toUpperCase();
     const safeHome    = cleanAirport(homeAirport);
 
     const tryInsert = (key, attempt) => {
         const finalKey = attempt === 0 ? key : `${key}${attempt}`;
         db.run(
-            `INSERT INTO pilots (pilot_key, name, base, home_airport, role, parser_type, airline_code, token) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            [finalKey, name, cleanAirport(base), safeHome, safeRole, safeParser, safeCode, token],
+            `INSERT INTO pilots (pilot_key, name, base, home_airport, role, parser_type, airline_code, token, friends_seeded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            [finalKey, name, safeRole === 'traveler' ? safeHome : cleanAirport(base), safeHome, safeRole, safeParser, safeCode, token],
             function(err) {
                 if (err && err.message.includes('UNIQUE')) return tryInsert(key, attempt + 1);
                 if (err) return res.status(500).json({ error: err.message });

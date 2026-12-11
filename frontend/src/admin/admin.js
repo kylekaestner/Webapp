@@ -170,6 +170,7 @@ async function openAdminPanel(tab = 'users') {
                 const color = isViewer ? '#10b981' : (PILOT_COLORS[u.pilot_key] || '#6366f1');
                 const subtext = isViewer
                     ? `${escapeHtml(u.pilot_key)} · View only${u.shared_by ? ` · via ${escapeHtml(PILOT_NAMES[u.shared_by] || u.shared_by)}` : ''}`
+                    : u.role === 'traveler' ? escapeHtml(`${u.pilot_key} | Traveler | home ${u.home_airport || 'Unset'}`)
                     : escapeHtml(`${u.pilot_key} · base ${u.base || '—'}${u.home_airport && !sameApt(u.home_airport, u.base) ? ` · home ${u.home_airport}` : ''} · ${u.parser_type || 'other'}`);
                 let warnCount = 0;
                 try { warnCount = u.parser_warnings ? JSON.parse(u.parser_warnings).length : 0; } catch { warnCount = 0; }
@@ -177,7 +178,7 @@ async function openAdminPanel(tab = 'users') {
                 const syncs = /^ics|^schedaero$/.test(u.parser_type || '') || (u.parser_type === 'manual_netjets' && !u.last_upload);
                 const lastUp = u.last_upload ? new Date(u.last_upload.replace(' ', 'T') + 'Z') : null;
                 const upDays = lastUp ? Math.floor((Date.now() - lastUp) / 86400000) : null;
-                const upLine = isViewer || syncs ? '' : `<div class="text-[11px] font-bold ${upDays == null || upDays > 35 ? 'text-amber-400' : 'text-zinc-500'}">Last upload: ${lastUp ? lastUp.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: lastUp.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ` (${upDays}d ago)` : 'never'}</div>`;
+                const upLine = isViewer || u.role === 'traveler' || syncs ? '' : `<div class="text-[11px] font-bold ${upDays == null || upDays > 35 ? 'text-amber-400' : 'text-zinc-500'}">Last upload: ${lastUp ? lastUp.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: lastUp.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ` (${upDays}d ago)` : 'never'}</div>`;
                 return `<div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 hover:border-zinc-700 transition-colors" style="${isViewer ? 'border-color:#166534' : ''}">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shrink-0" style="background:${color}22;color:${color}">${initials}</div>
@@ -533,30 +534,28 @@ async function openAdminPanel(tab = 'users') {
             return opt ? opt.icao : 'OTHER';
         }
 
+        let _editUserIsTraveler = false;
         function _toggleViewerMode(forceTo) {
-            _editUserIsViewer = (forceTo !== undefined) ? forceTo : !_editUserIsViewer;
-            const knob   = document.getElementById('edit-user-viewer-knob');
-            const toggle = document.getElementById('edit-user-viewer-toggle');
-            const fields = document.getElementById('edit-user-pilot-fields');
-            const row    = document.getElementById('edit-user-viewer-row');
-            const friendsSection = document.getElementById('edit-user-friends-section');
-            const editingKey = document.getElementById('edit-user-key').value;
-            if (_editUserIsViewer) {
-                knob.style.transform    = 'translateX(20px)';
-                toggle.style.background = '#16a34a';
-                row.style.borderColor   = '#16a34a';
-                fields.classList.add('hidden');
-                // Viewers are friend-gated now too (admin-assigned only, no self-service) --
-                // still show the toggle list so admin can actually grant them access to someone.
-                if (editingKey && editingKey !== 'admin') friendsSection.classList.remove('hidden');
-                else friendsSection.classList.add('hidden');
-            } else {
-                knob.style.transform    = 'translateX(0px)';
-                toggle.style.background = '#3f3f46';
-                row.style.borderColor   = '#166534';
-                fields.classList.remove('hidden');
-                if (editingKey && editingKey !== 'admin') friendsSection.classList.remove('hidden');
-            }
+            _setAccountType(forceTo ? 'viewer' : 'pilot');
+        }
+        function _setAccountType(type) {
+            _editUserIsViewer = type === 'viewer';
+            _editUserIsTraveler = type === 'traveler';
+            document.getElementById('edit-user-account-type').value = type;
+            document.getElementById('edit-user-pilot-fields').classList.toggle('hidden', _editUserIsViewer);
+            ['edit-user-base', 'edit-user-airline-sel', 'edit-user-role'].forEach(id => {
+                document.getElementById(id).parentElement.classList.toggle('hidden', type !== 'pilot');
+            });
+            const key = document.getElementById('edit-user-key').value;
+            const airline = document.getElementById('edit-user-airline-sel').value;
+            const option = AIRLINE_OPTIONS.find(o => o.icao === airline);
+            document.getElementById('edit-user-ics-row').classList.toggle('hidden', type !== 'pilot' || !option?.needsIcs);
+            document.getElementById('edit-user-netjets-section').classList.toggle('hidden', type !== 'pilot' || airline !== 'EJA' || !key);
+            const baseChanged = document.getElementById('edit-user-base').value.trim() !== _editUserOriginalBase;
+            document.getElementById('edit-user-base-effective-row').classList.toggle('hidden', type !== 'pilot' || !key || !baseChanged);
+            const role = document.getElementById('edit-user-role');
+            if (type === 'pilot' && ['viewer', 'traveler'].includes(role.value.trim())) role.value = '';
+            document.getElementById('edit-user-friends-section').classList.toggle('hidden', !key || key === 'admin');
         }
 
         // Admin-only friend management inside the edit-user modal — bypasses the request/accept
@@ -707,7 +706,7 @@ async function openAdminPanel(tab = 'users') {
                 const u = _adminUsers.find(x => x.pilot_key === pilotKey);
                 if (u) {
                     const isViewer = u.role === 'viewer';
-                    _toggleViewerMode(isViewer);
+                    _setAccountType(isViewer ? 'viewer' : u.role === 'traveler' ? 'traveler' : 'pilot');
                     const nameParts = (u.name || '').split(' ');
                     document.getElementById('edit-user-first').value = nameParts[0] || '';
                     document.getElementById('edit-user-last').value = nameParts.slice(1).join(' ') || '';
@@ -718,7 +717,7 @@ async function openAdminPanel(tab = 'users') {
                     document.getElementById('edit-user-home').value = u.home_airport || '';
                     const asel = _airlineSelectValue(u.airline_code || '', u.parser_type || '');
                     document.getElementById('edit-user-airline-sel').value = asel;
-                    document.getElementById('edit-user-role').value = isViewer ? '' : (u.role || '');
+                    document.getElementById('edit-user-role').value = isViewer || u.role === 'traveler' ? '' : (u.role || '');
                     _calLinkOrig['edit-user'] = { airline: asel, url: '' };
                     _onAirlineChange();
                     const aopt = AIRLINE_OPTIONS.find(o => o.icao === asel);
@@ -756,6 +755,7 @@ async function openAdminPanel(tab = 'users') {
                 document.getElementById('edit-user-base-effective-row').classList.add('hidden');
                 friendsSection.classList.add('hidden');
             }
+            _setAccountType(document.getElementById('edit-user-account-type').value);
             document.getElementById('edit-user-modal').classList.remove('hidden');
         }
 
@@ -767,16 +767,16 @@ async function openAdminPanel(tab = 'users') {
             const pilotKey = document.getElementById('edit-user-key').value;
             const firstName = document.getElementById('edit-user-first').value.trim();
             const lastName  = document.getElementById('edit-user-last').value.trim();
-            const base        = _editUserIsViewer ? '' : document.getElementById('edit-user-base').value.trim();
-            const baseChanged  = !_editUserIsViewer && pilotKey && base !== _editUserOriginalBase;
+            const base        = _editUserIsTraveler ? document.getElementById('edit-user-home').value.trim() : _editUserIsViewer ? '' : document.getElementById('edit-user-base').value.trim();
+            const baseChanged  = !_editUserIsViewer && !_editUserIsTraveler && pilotKey && base !== _editUserOriginalBase;
             const baseEffectiveFrom = baseChanged ? (document.getElementById('edit-user-base-effective').value || null) : null;
             const homeAirport = _editUserIsViewer ? '' : document.getElementById('edit-user-home').value.trim();
             const airlineSel  = document.getElementById('edit-user-airline-sel').value;
             const airlineOpt  = AIRLINE_OPTIONS.find(o => o.icao === airlineSel) || { dbCode: '', parser: 'other', needsIcs: false };
-            const airline     = _editUserIsViewer ? '' : (airlineOpt.dbCode || '');
-            const role        = _editUserIsViewer ? 'viewer' : document.getElementById('edit-user-role').value.trim();
-            const parser      = _editUserIsViewer ? 'none' : airlineOpt.parser;
-            const icsUrl      = (!_editUserIsViewer && airlineOpt.needsIcs) ? document.getElementById('edit-user-ics-url').value.trim() : '';
+            const airline     = (_editUserIsViewer || _editUserIsTraveler) ? '' : (airlineOpt.dbCode || '');
+            const role        = _editUserIsTraveler ? 'traveler' : _editUserIsViewer ? 'viewer' : document.getElementById('edit-user-role').value.trim();
+            const parser      = (_editUserIsViewer || _editUserIsTraveler) ? 'none' : airlineOpt.parser;
+            const icsUrl      = (!_editUserIsViewer && !_editUserIsTraveler && airlineOpt.needsIcs) ? document.getElementById('edit-user-ics-url').value.trim() : '';
             const errEl       = document.getElementById('edit-user-error');
             const saveBtn     = document.getElementById('edit-user-save-btn');
 

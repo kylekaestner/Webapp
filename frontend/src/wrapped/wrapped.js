@@ -13,7 +13,7 @@
         // server, so it shows once per pilot, not once per device.
         const _wrappedYear = () => WRAPPED_OPENS.slice(0, 4);
         // Preview pilots get it early too, so it can be tried before it goes live; it's still once per pilot.
-        const _wrappedPopupDue = () => !!myPilot && !isDemo && !myViewer && (_localToday() >= WRAPPED_OPENS || WRAPPED_PREVIEW_PILOTS.includes(myPilot)) && _wrappedSeenYear !== _wrappedYear();
+        const _wrappedPopupDue = () => !!myPilot && !isDemo && !myViewer && !myTraveler && (_localToday() >= WRAPPED_OPENS || WRAPPED_PREVIEW_PILOTS.includes(myPilot)) && _wrappedSeenYear !== _wrappedYear();
         function _markWrappedSeen() {
             if (!_wrappedPopupDue()) return;
             _wrappedSeenYear = _wrappedYear();
@@ -47,7 +47,7 @@
         let _wrappedTheme = (() => { try { return localStorage.getItem('cs_wrapped_theme') || 'aurora'; } catch { return 'aurora'; } })();
 
         function wrappedAvailable() {
-            if (isDemo || myViewer) return false;
+            if (isDemo || myViewer || myTraveler) return false;
             if (!myPilot) return !!myToken; // admin
             return _localToday() >= WRAPPED_OPENS || WRAPPED_PREVIEW_PILOTS.includes(myPilot);
         }

@@ -59,7 +59,7 @@
         // which at seed time is just [self], since there are no friends yet. Calling it here
         // would clamp away the very preference this is supposed to import.
         async function _maybeSeedFriends() {
-            if (!myPilot || isDemo) return;
+            if (!myPilot || myTraveler || isDemo) return;
             let current = [];
             try {
                 const stored = localStorage.getItem(_visKey());

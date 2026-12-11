@@ -18,6 +18,10 @@
             }
         }
         function setAddFlightType(type) {
+            const target = document.getElementById('add-pilot')?.value || myPilot || currentPilot;
+            const traveler = PILOT_ROLES[target] === 'traveler';
+            if (traveler) type = 'personal';
+            ['work', 'dh', 'commute', 'training', 'vacation'].forEach(t => document.getElementById(`ftype-${t}`)?.classList.toggle('hidden', traveler));
             _addFlightType = type;
             _applyNetjetsPrefill(type);
             const colors    = { work: 'bg-blue-600 text-white', dh: 'bg-pink-700 text-white', commute: 'bg-amber-600 text-white', personal: 'bg-violet-600 text-white', training: 'bg-orange-600 text-white', vacation: 'bg-teal-600 text-white' };
@@ -408,6 +412,10 @@ let _blockUserEdited = false;
 
             if (!dep || !arr || !depTime) {
                 errEl.textContent = 'Date, From, To, and Departure time are required.';
+                return errEl.classList.remove('hidden');
+            }
+            if (PILOT_ROLES[pilot] === 'traveler' && !arrTime) {
+                errEl.textContent = 'Arrival time is required for traveler flights.';
                 return errEl.classList.remove('hidden');
             }
             if (dep.length < 3 || arr.length < 3) {

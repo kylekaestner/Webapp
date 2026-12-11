@@ -139,8 +139,10 @@ app.delete('/api/friends/:key', (req, res) => {
 app.post('/api/friends/seed', (req, res) => {
     const db = getDB();
     const { token, keys } = req.body;
-    _resolvePilotToken(token, db, (status, msg, myKey) => {
+    _resolvePilotToken(token, db, (status, msg, myKey, myRole) => {
         if (status) return res.status(status).json({ error: msg });
+        // Guests and Travelers never had a legacy crew list to import.
+        if (myRole === 'viewer' || myRole === 'traveler') return res.json({ success: true, seeded: false });
         db.get(`SELECT friends_seeded FROM pilots WHERE pilot_key=?`, [myKey], (err, row) => {
             if (err) return res.status(500).json({ error: err.message });
             if (!row || row.friends_seeded) return res.json({ success: true, seeded: false });

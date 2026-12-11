@@ -2,6 +2,14 @@
 
 Current behavior only. Past bugs and why things were built this way: `CLAUDE_HISTORY.md`.
 
+## Traveler accounts
+
+Admin → Users → Edit User → Account Type offers Pilot, Traveler, and Viewer. Choose Traveler to convert an existing viewer in place: its pilot key, login token, schedule rows, and accepted friendships remain. `shared_by` is cleared so the account becomes independent of the original family share link. Existing viewers stay read-only.
+
+Travelers use `role='traveler'`, `parser_type='none'`, no airline code, and their home airport as base. They enter/edit/delete their own flights; the server stores them as manual `flight` segments with `trip='PERSONAL'` and no deadhead flag. Calendar, list, map, and friend-gated crossings use the existing schedule pipeline. The admin form shows Home Airport without airline/operator setup. Upload/sync, schedule reminders, and pilot Year in Review controls are hidden; the API rejects traveler uploads, syncs, duty settings, and bulk clears. Self-edit cannot change the account role or enable a schedule parser. Viewers are rejected by flight write endpoints on the server too.
+
+Travelers participate in the usual mutual friends flow. Personal flights do not count as pilot working days or block totals, and travelers are excluded from missing-work-schedule warnings. No new database column or automatic account conversion is needed.
+
 ## Friends system
 
 A real pilot can only see another real pilot's schedule once an **accepted, mutual** friendship exists between them (`friend_requests` table). **Admin alone is exempt** — sees every pilot unconditionally. Viewers are friend-gated too, same as real pilots, just admin-assigned instead of self-service (no self-service Friends UI for a viewer). This is a flat social graph, not org/tenant isolation — any pilot can send anyone a friend request; a pair counts as friends once an accepted row exists in either direction.
@@ -141,7 +149,7 @@ Below those are the totals (flights, airports, active this week, Crew Intel tips
 
 **Intel tab** (`loadAdminIntel()`): every Crew Intel entry from `GET /api/intel`, newest first by edit or add time, with airport, category, score, author and Delete (`DELETE /api/intel/:id`, which admin may use on any entry).
 
-**Edit/Add User modal (`#edit-user-modal`)**: view-only toggle (role='viewer', hides pilot-specific fields); airline selector determines `parser_type` (GoJet→`ics_rosterbuster`, SkyWest→`vcs_skywest`, Republic→`csv`, Sun Country→`ics_scx`, Atlas Air→`ics_ecrew`, Delta→`ics_delta_micrew`, American→`ics_american`, Southwest→`ics_southwest`, United→`ics_united` (United ID + calendar password via the United Calendar modal, see docs/schedule-logic.md), SpiritJets(corporate)→`schedaero`, NetJets(admin-only)→`manual_netjets`, Other→`other`); friends toggle list (`#edit-user-friends-section`), friends first with each friendship's start date, then the rest dimmed, and above it the pilot's pending requests, sent and received, with Accept and Cancel (`#edit-user-requests`); `saveUser()` → POST/PUT `/api/pilots`; after save alerts the generated `?u=TOKEN` personal link.
+**Edit/Add User modal (`#edit-user-modal`)**: account-type selector (Pilot / Traveler / Viewer; hides airline fields for travelers and pilot fields for viewers); airline selector determines `parser_type` (GoJet→`ics_rosterbuster`, SkyWest→`vcs_skywest`, Republic→`csv`, Sun Country→`ics_scx`, Atlas Air→`ics_ecrew`, Delta→`ics_delta_micrew`, American→`ics_american`, Southwest→`ics_southwest`, United→`ics_united` (United ID + calendar password via the United Calendar modal, see docs/schedule-logic.md), SpiritJets(corporate)→`schedaero`, NetJets(admin-only)→`manual_netjets`, Other→`other`); friends toggle list (`#edit-user-friends-section`), friends first with each friendship's start date, then the rest dimmed, and above it the pilot's pending requests, sent and received, with Accept and Cancel (`#edit-user-requests`); `saveUser()` → POST/PUT `/api/pilots`; after save alerts the generated `?u=TOKEN` personal link.
 
 Changing airline also moves the description (`role`) along when it still just names the old airline: its full name, short name (first word) or code, any case (`AIRLINE_NAMES` + `_roleNamesAirline` in routes/pilots.js, the same names the join page writes). Sun Country Airlines or "Atlas" becomes United Airlines; a description someone wrote stays. Hunter's "Atlas" stayed until 12/8, when only the full name counted.
 
@@ -198,3 +206,5 @@ A non-200 schedule-fetch response logs the actual HTTP status + a response snipp
 ## Malformed JSON requests
 
 A request with an unparseable JSON body gets `400 {"error":"Invalid JSON"}` and one `[bad-json]` line in the error log with the time, IP, method, path, user agent and first 200 characters of the body. Token values in that body are masked.
+
+New accounts start with `friends_seeded=1`; the legacy friends import is not available to viewers or travelers. New friendships use the request/accept flow or explicit admin assignment.

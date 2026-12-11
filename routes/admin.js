@@ -824,7 +824,7 @@ app.get('/api/admin/attention', requireAdmin, async (req, res) => {
     const q = (sql, p = []) => new Promise(ok => db.all(sql, p, (e, r) => ok(e ? [] : (r || []))));
     try {
         const now = Date.now(), today = new Date().toISOString().slice(0, 10);
-        const pilots = await q(`SELECT id, pilot_key, name, parser_type, parser_warnings, last_active, cc_variant FROM pilots WHERE pilot_key != 'admin' AND (role IS NULL OR role != 'viewer')`);
+        const pilots = await q(`SELECT id, pilot_key, name, parser_type, parser_warnings, last_active, cc_variant FROM pilots WHERE pilot_key != 'admin' AND (role IS NULL OR role NOT IN ('viewer', 'traveler'))`);
         const attention = [];
 
         // 1. Schedules that run out early: same rule as Off Days' warning (docs/schedule-logic.md). A pilot's

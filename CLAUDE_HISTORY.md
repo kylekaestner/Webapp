@@ -587,3 +587,17 @@ Kyle's March 2026 sat incomplete for 9 months because the Schedaero sync never l
 ## 2026-12-10 — Airline ETD compared as a gate time
 
 Kyle saw Mark's DAL2403 IAH->ATL as 19 min late with an 18:47 ETD while FlightAware showed 18:38 and the schedule 18:28. TFMS had nothing changed: igtd/airlineOutTime 18:28 (gate), originalDeparture/airlineOffTime 18:47 (planned wheels-off), etd 18:47 with etdType SCHEDULED. The app compared TFMS's wheels-off estimate with the scheduled gate time, so every airline leg looked late by its taxi-out (10+ min trips the "Delayed" badge). Fix: `gateEtd()` in lib/late-leg.js takes the planned taxi (originalDeparture − igtd, 1–60 min) off the estimate before /api/flight-status sends it; tests/late-leg.test.js. The arrival side (eta is wheels-on, the schedule is gate-in) is the same mismatch in the other direction, smaller in effect (a late arrival reads a few minutes less late); not changed.
+
+## 2026-12-10 — Traveler accounts
+
+Added an admin-selectable Traveler account for non-pilots who want personal flight tracking and crossings. Uses the existing role and manual personal-flight pipeline, preserves viewer identity/friends on conversion, and detaches family share-link ownership. Added server enforcement of viewer read-only and traveler manual-only writes, with integration coverage for flight CRUD, friend access, conversion, parser restrictions, and existing pilot multipart uploads. Moved the token index creation after its column migration: a fresh test database previously emitted an uncaught SQLite error before the token column existed.
+
+Pre-commit review: fixed Traveler-to-Pilot conversion retaining the reserved role, restored airline/NetJets/base-date fields when switching back to Pilot, and cleaned up account labels. Added frontend transition regression tests.
+
+Follow-up review: disabled the legacy friendship import for viewers/travelers and marked all newly joined accounts as already migrated, preventing automatic acceptance of arbitrary friendships. Added API regression coverage and Traveler arrival-time validation in the flight form.
+
+Fixed admin Add Flight category selection to follow the recipient dropdown rather than the currently viewed calendar. Changing recipients immediately refreshes available categories; regression tests cover both Pilot-to-Traveler and Traveler-to-Pilot recipient switches.
+
+## 2026-12-10 - Pull request CI
+
+Added GitHub Actions checks for pull requests, pushes to server, and manual dispatches: install the lockfile dependencies on Node.js 24/Ubuntu, run tests, build the frontend, and reject generated-file drift. Jobs have read-only repository permissions, no saved Git credentials, a timeout, and cancel superseded runs. CI needs no production or FAA credentials.

@@ -7,6 +7,7 @@
         let myPilot      = null;  // who you ARE (null = admin or viewer)
         let myToken      = null;  // token from URL -- kept for personal link copy
         let isDemo       = false; // read-only demo mode (/demo route)
+        let myTraveler   = false; // personal flight tracking without pilot schedule setup
         let myViewer     = false; // true when authenticated as a view-only guest
         let myViewerKey  = null;  // pilot_key in DB for the viewer (used as localStorage key)
         let myViewerName = null;  // display name for the viewer
@@ -59,6 +60,7 @@
                         PILOT_NAMES[myViewerKey] = myViewerName;
                     } else {
                         myPilot = data.pilotKey;
+                        myTraveler = !!data.isTraveler;
                         _wrappedSeenYear = data.wrappedSeen || null;
                     }
                     // Pilot registration into PILOT_KEYS/NAMES/HOME/ROLES/COLORS (and the

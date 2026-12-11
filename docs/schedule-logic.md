@@ -246,3 +246,7 @@ The header button opens on today. The day detail's **+ Add Flight** opens on tha
 **Kyle's corporate flight number**: real value is `SJJ` + the **first three digits** of the tail (`sjjFlightNumber(tail)`, server.js) — not every digit. Computed by the parser, actually written by `importSchedaeroEvents()`'s INSERT (both manual/quick sync and the 06/14/22 UTC auto-sync share this one import function), and matched by both tail-based callsign fallbacks (`deriveCallsign()` client-side, `deriveServerCallsign()` server-side). Full three-compounding-bugs discovery story: `CLAUDE_HISTORY.md § Schedaero sync`.
 
 **Background poller tracks Kyle's corporate flights** via `deriveServerCallsign(row, airlineCode)` — the poller's query matches tail-only rows too, filtered down to `airlineCode === 'SJJ'` in JS. This was the first instance of the same-day-callsign-reuse problem — see "Same-day round trip sharing one callsign" above.
+
+## Traveler flights
+
+Traveler accounts store manual personal flights (`type='flight'`, `trip='PERSONAL'`, `is_manual=1`). `buildGroundPeriods()` already includes these in crossings and uses them to end airport stays. Traveler base equals home airport, avoiding pilot commuter assumptions. Personal flights remain excluded from work-day and pilot block-hour calculations. Travelers are excluded from missing-upload coverage warnings.

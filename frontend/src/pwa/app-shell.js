@@ -77,6 +77,7 @@
 
         // ── Schedule upload reminder ─────────────────────────────────────
         function checkScheduleUploadReminder(pilot) {
+            if (PILOT_ROLES[pilot] === 'traveler') return;
             if (!myPilot || pilot !== myPilot || isDemo) return;
             // Only remind pilots who manually upload files (Schedaero and ICS pilots auto-sync).
             // A NetJets pilot's legs come from the tail, so a 7&7 or 8&6 pilot has nothing to upload.

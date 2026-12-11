@@ -8,6 +8,27 @@ module.exports = function register(app, deps) {
         isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, SCHEDAERO_SAVED, schedaeroSyncMonths,
     } = deps;
 
+// Enforce account capabilities after JSON parsing (or multer for schedule uploads).
+function requireScheduleWrite(req, res, next) {
+    const token = req.body?.token || req.query.token;
+    _resolvePilotToken(token, getDB(), (status, msg, key, role) => {
+        if (status) return res.status(status).json({ error: msg });
+        if (key === 'admin') return next();
+        if (role === 'viewer') return res.status(403).json({ error: 'View-only accounts cannot edit schedules' });
+        const manualPath = /^\/segments\/[^/]+$/.test(req.path);
+        if (role === 'traveler' && !(
+            (req.method === 'POST' && req.path === '/add-segment') ||
+            (['PUT', 'DELETE'].includes(req.method) && manualPath) ||
+            (req.method === 'PUT' && req.path === '/')
+        )) return res.status(403).json({ error: 'Travelers add flights manually' });
+        next();
+    });
+}
+app.use('/api/pilots/:pilotKey', (req, res, next) => {
+    if (!['POST', 'PUT', 'DELETE'].includes(req.method) || req.path === '/upload') return next();
+    requireScheduleWrite(req, res, next);
+});
+
 // Admin-only: full pilot rows including the login token (used by the admin panel to show/copy
 // each pilot's personal link). Gated on admin specifically -- this used to be wide open to any
 // unauthenticated caller, which leaked every pilot's token to anyone who found the URL.
@@ -312,7 +333,7 @@ app.get('/api/pilots/:pilotKey/here-now', requireCanViewPilot, (req, res) => {
 // they're just lowercase first names) let a bare unauthenticated POST overwrite that pilot's
 // entire schedule with a crafted file. Now gated the same way as PUT /api/pilots/:pilotKey:
 // admin, or the pilot uploading their own schedule.
-app.post('/api/pilots/:pilotKey/upload', upload.single('file'), async (req, res) => {
+app.post('/api/pilots/:pilotKey/upload', upload.single('file'), requireScheduleWrite, async (req, res) => {
     const db = getDB();
     const { pilotKey } = req.params;
 
@@ -377,11 +398,12 @@ app.post('/api/pilots/:pilotKey/add-segment', (req, res) => {
     if (status) return res.status(status).json({ error: msg });
     if (callerKey !== 'admin' && callerKey !== pilotKey) return res.status(403).json({ error: 'Not authorized to add a segment for this pilot' });
 
-    db.get('SELECT id, parser_type FROM pilots WHERE pilot_key = ?', [pilotKey], (err, pilot) => {
+    db.get('SELECT id, parser_type, role FROM pilots WHERE pilot_key = ?', [pilotKey], (err, pilot) => {
         if (err) return res.status(500).json({ error: err.message });
         if (!pilot) return res.status(404).json({ error: 'Pilot not found' });
 
-        const tripValue = is_personal ? 'PERSONAL' : is_commute ? 'COMMUTE' : null;
+        if (pilot.role === 'traveler' && (isDateOnly || !arrival_time || !departure_airport || !arrival_airport)) return res.status(400).json({ error: 'Travelers must enter a flight with airports and arrival time' });
+        const tripValue = pilot.role === 'traveler' || is_personal ? 'PERSONAL' : is_commute ? 'COMMUTE' : null;
         const blockMin = (block_minutes != null && block_minutes > 0) ? Math.round(block_minutes) : null;
         // A NetJets work leg typed as "CQF" must become KCQF, not Calais. Personal and commute
         // flights are airline tickets with real IATA codes, so PUJ stays Punta Cana, not KPUJ.
@@ -391,9 +413,9 @@ app.post('/api/pilots/:pilotKey/add-segment', (req, res) => {
         db.run(
             `INSERT INTO segments (pilot_id, type, departure_time, arrival_time, departure_airport, arrival_airport, flight_number, tail, trip, is_dh, is_manual, block_minutes)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-            [pilot.id, dbType, departure_time, arrival_time || null,
+            [pilot.id, pilot.role === 'traveler' ? 'flight' : dbType, departure_time, arrival_time || null,
              cleanApt(departure_airport), cleanApt(arrival_airport),
-             flight_number || null, tail || null, tripValue, is_dh ? 1 : 0, blockMin],
+             flight_number || null, tail || null, tripValue, pilot.role !== 'traveler' && is_dh ? 1 : 0, blockMin],
             function (err) {
                 if (err) return res.status(500).json({ error: err.message });
                 res.json({ success: true, id: this.lastID });
@@ -424,11 +446,12 @@ app.put('/api/pilots/:pilotKey/segments/:id', (req, res) => {
     if (status) return res.status(status).json({ error: msg });
     if (callerKey !== 'admin' && callerKey !== pilotKey) return res.status(403).json({ error: 'Not authorized to edit this pilot\'s segment' });
 
-    db.get('SELECT id, parser_type FROM pilots WHERE pilot_key = ?', [pilotKey], (err, pilot) => {
+    db.get('SELECT id, parser_type, role FROM pilots WHERE pilot_key = ?', [pilotKey], (err, pilot) => {
         if (err) return res.status(500).json({ error: err.message });
         if (!pilot) return res.status(404).json({ error: 'Pilot not found' });
 
-        const tripValue = is_personal ? 'PERSONAL' : is_commute ? 'COMMUTE' : null;
+        if (pilot.role === 'traveler' && (isDateOnly || !arrival_time || !departure_airport || !arrival_airport)) return res.status(400).json({ error: 'Travelers must enter a flight with airports and arrival time' });
+        const tripValue = pilot.role === 'traveler' || is_personal ? 'PERSONAL' : is_commute ? 'COMMUTE' : null;
         const blockMin = (block_minutes != null && block_minutes > 0) ? Math.round(block_minutes) : null;
         // Normalize to the same 3-letter form _pollNetjetsLegCreation() always uses -- confirmed
         // real bug otherwise: a human typing the 4-letter ICAO form ("KBKV") into this edit form
@@ -447,10 +470,10 @@ app.put('/api/pilots/:pilotKey/segments/:id', (req, res) => {
             `UPDATE segments SET type=?, departure_time=?, arrival_time=?, departure_airport=?, arrival_airport=?,
              flight_number=?, tail=?, trip=?, is_dh=?, is_manual=1, block_minutes=?, auto_leg_edited=1
              WHERE id=? AND pilot_id=?`,
-            [dbType, departure_time, arrival_time || null,
+            [pilot.role === 'traveler' ? 'flight' : dbType, departure_time, arrival_time || null,
              finalDepArpt ? finalDepArpt.trim().toUpperCase() : null,
              finalArrArpt ? finalArrArpt.trim().toUpperCase()   : null,
-             flight_number || null, tail || null, tripValue, is_dh ? 1 : 0, blockMin,
+             flight_number || null, tail || null, tripValue, pilot.role !== 'traveler' && is_dh ? 1 : 0, blockMin,
              id, pilot.id],
             function (err) {
                 if (err) return res.status(500).json({ error: err.message });
@@ -523,27 +546,30 @@ app.put('/api/pilots/:pilotKey', (req, res) => {
     const { pilotKey } = req.params;
     if (pilotKey === 'admin') return res.status(400).json({ error: 'Cannot modify admin' });
     const { token, name, base, homeAirport, role, parserType, airlineCode, baseEffectiveFrom } = req.body;
-    _resolvePilotToken(token, db, (status, msg, callerKey) => {
+    _resolvePilotToken(token, db, (status, msg, callerKey, callerRole) => {
         if (status) return res.status(status).json({ error: msg });
         const isAdmin = callerKey === 'admin';
         if (!isAdmin && callerKey !== pilotKey) return res.status(403).json({ error: 'Not authorized to edit this pilot' });
         if (!cleanText(name)) return res.status(400).json({ error: 'name required' });
-        const newBase = cleanAirport(base);
+        const traveler = isAdmin ? role === 'traveler' : callerRole === 'traveler';
+        const profileParser = traveler ? 'none' : (parserType || 'other').trim();
+        const profileAirline = traveler ? '' : cleanText(airlineCode, 8).toUpperCase();
+        const newBase = cleanAirport(traveler ? homeAirport : base);
 
         function applyUpdate() {
             const sql = isAdmin
-                ? `UPDATE pilots SET name=?, base=?, home_airport=?, role=?, parser_type=?, airline_code=? WHERE pilot_key=?`
+                ? `UPDATE pilots SET name=?, base=?, home_airport=?, role=?, parser_type=?, airline_code=?, shared_by=CASE WHEN ? THEN NULL ELSE shared_by END WHERE pilot_key=?`
                 : `UPDATE pilots SET name=?, base=?, home_airport=?, parser_type=?, airline_code=? WHERE pilot_key=?`;
             const params = isAdmin
                 ? [cleanText(name), newBase, cleanAirport(homeAirport),
-                   cleanText(role, 40), (parserType || 'other').trim(), cleanText(airlineCode, 8).toUpperCase(), pilotKey]
+                   cleanText(role, 40), profileParser, profileAirline, traveler ? 1 : 0, pilotKey]
                 : [cleanText(name), newBase, cleanAirport(homeAirport),
-                   (parserType || 'other').trim(), cleanText(airlineCode, 8).toUpperCase(), pilotKey];
+                   profileParser, profileAirline, pilotKey];
             // Changing airline (Brett, Sun Country to United): the saved calendar link belongs to the old airline,
             // and the auto-sync would keep fetching it through the new parser. Drop it with the old parser's
             // warnings; the form saves the new airline's link right after this. Past flights stay (a sync only
             // removes future ones missing from the feed).
-            const newParser = (parserType || 'other').trim();
+            const newParser = profileParser;
             db.get('SELECT parser_type, airline_code, role FROM pilots WHERE pilot_key=?', [pilotKey], (e0, before) => {
                 db.run(sql, params, function(err) {
                     if (err) return res.status(500).json({ error: err.message });
@@ -1154,7 +1180,7 @@ app.get('/api/pilots/by-token/:token', (req, res) => {
         if (err) return res.status(500).json({ error: err.message });
         if (!row) return res.status(404).json({ error: 'Invalid token' });
         db.run(`UPDATE pilots SET last_active=? WHERE token=?`, [new Date().toISOString(), token]);
-        res.json({ pilotKey: row.pilot_key, name: row.name, base: row.base, isViewer: row.role === 'viewer', sharedBy: row.shared_by || null, wrappedSeen: row.wrapped_seen || null });
+        res.json({ pilotKey: row.pilot_key, name: row.name, base: row.base, isViewer: row.role === 'viewer', isTraveler: row.role === 'traveler', sharedBy: row.shared_by || null, wrappedSeen: row.wrapped_seen || null });
     });
 });
 

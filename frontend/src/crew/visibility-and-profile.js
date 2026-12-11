@@ -120,7 +120,7 @@
             // admin panel; viewers and demo have no schedule-source profile to maintain.
             const myInfoSection = document.getElementById('my-info-section');
             if (myInfoSection) {
-                myInfoSection.classList.toggle('hidden', !myPilot || isDemo);
+                myInfoSection.classList.toggle('hidden', !myPilot || isDemo || myTraveler);
                 if (myPilot && !isDemo) _renderMyInfoSummary();
             }
 
@@ -149,7 +149,7 @@
 
             // Hide mobile upload nav button for viewers and demo
             const uploadNav = document.getElementById('btn-upload-nav');
-            if (uploadNav) uploadNav.classList.toggle('hidden', myViewer || isDemo);
+            if (uploadNav) uploadNav.classList.toggle('hidden', myViewer || myTraveler || isDemo);
             if (isDemo) document.getElementById('sidebar-upload-section')?.classList.add('hidden');
 
             // Upload nav label: sync pilots get "Sync", others get "Upload"
@@ -386,7 +386,7 @@
             if (btnD) btnD.classList.toggle('hidden', !ok);
             if (btnM) btnM.classList.toggle('hidden', !ok);
             // Hide entire desktop sidebar upload section for viewers
-            document.getElementById('sidebar-upload-section')?.classList.toggle('hidden', myViewer);
+            document.getElementById('sidebar-upload-section')?.classList.toggle('hidden', myViewer || myTraveler);
             // Lock desktop upload select to myPilot when identified; hide it for signed-in pilots
             const desktopSelect = document.getElementById('upload-pilot-select');
             document.getElementById('upload-for-row')?.classList.toggle('hidden', !!myPilot || myViewer);
@@ -409,6 +409,7 @@
         }
 
         function openUploadSheet() {
+            if (myTraveler || myViewer || isDemo) return;
             const p = myPilot || currentPilot || 'kyle';
             // Hide pilot selector for identified pilots — they only upload for themselves
             const pilotRow = document.getElementById('mobile-upload-pilot-row');

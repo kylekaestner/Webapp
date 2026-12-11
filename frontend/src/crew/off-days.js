@@ -100,7 +100,7 @@
                 const last = new Date(pilotMaxDate[k] + 'T12:00:00');
                 return new Date(last.getFullYear(), last.getMonth() + 1, 0, 12);
             };
-            const uploadsSchedule = k => k !== 'kyle' && pilotsCache[k]?.parser_type !== 'manual_netjets';
+            const uploadsSchedule = k => PILOT_ROLES[k] !== 'traveler' && k !== 'kyle' && pilotsCache[k]?.parser_type !== 'manual_netjets';
             // The bar is the median coverage of pilots whose schedule still reaches today, not the
             // furthest one: a single pilot's far-future or mis-dated rows (Sam's 2027 legs) used to
             // flag everyone else as "no upcoming schedule".
