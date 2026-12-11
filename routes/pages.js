@@ -77,6 +77,9 @@ app.get('/api/demo/airports/:what(cities|coords)', (req, res) => {
 app.post('/api/join', async (req, res) => {
     const { firstName, lastName, base, homeAirport, role, parserType, airlineCode } = req.body;
     if (!firstName) return res.status(400).json({ error: 'Name required' });
+    // Airline/operator is required: it picks the parser and how the schedule arrives (viewers send 'none').
+    if (!String(parserType || '').trim()) return res.status(400).json({ error: 'Pick your airline or operator' });
+    if (parserType === 'other' && !cleanText(role, 40)) return res.status(400).json({ error: 'Enter your airline or operation' });
 
     const db = getDB();
     const name = cleanText(lastName ? `${cleanText(firstName)} ${cleanText(lastName)}` : firstName);

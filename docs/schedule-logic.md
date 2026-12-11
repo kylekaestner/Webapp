@@ -190,11 +190,13 @@ Two ways, set per airline by `guide` in `COMPANIES` (public/join.html). The step
 - United has its own CCS+ section (ID plus calendar password). Republic uploads a CSV, and a callout (`fileCallout`) says it must be the Long format.
 
 The admin Edit User and My Info airline list (`AIRLINE_OPTIONS`, admin.js) carries matching labels and hints.
-The app's Sync box (`#ics-sync-modal`) shows the same steps per airline (`_linkGuideHtml`, schedule/sync.js). Keep it in step with join.html when a path changes.
+The app's Sync box (`#ics-sync-modal`) and My Info ("Don't have a link? How to get it", closed until tapped) show the same steps per airline (`_linkGuideHtml`, schedule/sync.js). Keep them in step with join.html when a path changes.
 
 ### Skipping the schedule step at signup
 
-Skipping is allowed. When nothing got added (skipped, left blank or failed), the join page's last screen shows "Next: add your schedule" (`showAddLater`): where to do it on a phone (bottom bar **Sync** / **Upload**, or initials → My Info) and on a computer (sidebar **⟳ Sync Schedule** / **↑ Upload Schedule**, or name → My Info). In the app, the pilot's own empty schedule shows `#empty-schedule-banner`, worded per setup, and its button calls `openAddSchedule()` (app-shell.js):
+The airline/operator is required on step 1 (the page and `POST /api/join` both check it; "Other" must name the operation; admin-added viewers send `parserType: 'none'`). NetJets pilots must pick a schedule and line (or CC program) and get no Skip button, since that's what makes their tour days. A CC pilot can leave the monthly schedule file (their CC schedule exported to PDF) for later.
+
+Everyone else can skip. When nothing got added (skipped, left blank or failed), the join page's last screen shows "Next: add your schedule" (`showAddLater`): where to do it on a phone (bottom bar **Sync** / **Upload**, or initials → My Info) and on a computer (sidebar **⟳ Sync Schedule** / **↑ Upload Schedule**, or name → My Info). In the app, the pilot's own empty schedule shows `#empty-schedule-banner`, worded per setup, and its button calls `openAddSchedule()` (app-shell.js):
 - Link pilots get the Sync box, which carries the steps.
 - NetJets pilots get My Info. The banner shows only while there's no line and no CC schedule, since no legs is normal for NetJets.
 - File pilots get the upload sheet on a phone and the file picker on a computer, because the sheet is phone-only (`md:hidden`).

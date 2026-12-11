@@ -545,6 +545,12 @@
             document.getElementById('my-info-ics-hint').textContent  = opt?.icsHint
                 || "Paste the private subscription link from your airline's scheduling app.";
             document.getElementById('my-info-netjets-section').classList.toggle('hidden', val !== 'EJA');
+            // "Don't have a link?" steps for this airline, closed until tapped; United signs in instead.
+            const guide = _linkGuideHtml(opt?.parser);
+            document.getElementById('my-info-ics-help').classList.toggle('hidden', val === 'UAL');
+            document.getElementById('my-info-ics-help-body').classList.add('hidden');
+            document.getElementById('my-info-ics-help-title').textContent = guide.title;
+            document.getElementById('my-info-ics-help-steps').innerHTML = guide.html;
             _calLinkAirlineChanged('my-info');
         }
 

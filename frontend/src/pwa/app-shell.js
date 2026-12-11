@@ -143,7 +143,7 @@
             const msg = isCc
                 ? (isCurrent
                     ? `No CC schedule for ${monthLabel}. Your tour days won't show until you upload it.`
-                    : `No ${monthLabel} CC schedule yet. Upload your monthly schedule when you have it.`)
+                    : `No ${monthLabel} CC schedule yet. Upload it (your monthly schedule exported to PDF) when you have it.`)
                 : isCurrent
                 ? `No flights found for ${monthLabel}. Upload or sync your schedule to stay current.`
                 : `No ${monthLabel} flights yet. If bid results are out, add your schedule when you're ready.`;
