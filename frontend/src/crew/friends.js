@@ -238,7 +238,10 @@
             const realFriends = myFriends.filter(f => !f.isViewer);
             // Your own share links have their own section below, with Copy and Revoke.
             const viewerFriends = myFriends.filter(f => f.isViewer && f.sharedBy !== myPilot);
-            const friendRows = realFriends.map(_friendRowHtml).join('');
+            // Six rows, then the list scrolls; the "Friends" heading opens the full page (openFriendsPage).
+            const friendRows = realFriends.length ? `<div class="space-y-2 overflow-y-auto overscroll-contain" style="max-height:${realFriends.length > 6 ? '20.5rem' : 'none'}">${realFriends.map(_friendRowHtml).join('')}</div>` : '';
+            const countEl = document.getElementById('friends-count');
+            if (countEl) countEl.textContent = realFriends.length ? ` · ${realFriends.length}` : '';
             const viewerSection = viewerFriends.length === 0 ? '' : `
                 <button onclick="_toggleViewOnlyFriends()" class="flex items-center gap-1.5 w-full py-2 px-1 text-left">
                     <svg class="w-2.5 h-2.5 text-zinc-500 transition-transform shrink-0" style="transform:rotate(${_viewOnlyFriendsExpanded ? '90deg' : '0deg'})" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 18l6-6-6-6"/></svg>
@@ -251,6 +254,71 @@
                     <span class="text-[9px] font-black text-zinc-600 uppercase tracking-widest">Pending</span>
                 </div>`).join('');
             listEl.innerHTML = friendRows + viewerSection + outgoingRows;
+            if (!document.getElementById('friends-page')?.classList.contains('hidden')) _renderFriendsPage();
+        }
+
+        // ── Friends page (Profile → "Friends" heading) ─────────────────────────
+        function openFriendsPage() {
+            document.getElementById('friends-page-search').value = '';
+            document.getElementById('friends-page').classList.remove('hidden');
+            _renderFriendsPage();
+        }
+        function closeFriendsPage() { document.getElementById('friends-page').classList.add('hidden'); }
+
+        function _renderFriendsPage() {
+            const listEl = document.getElementById('friends-page-list');
+            if (!listEl) return;
+            const q = document.getElementById('friends-page-search').value.trim().toLowerCase();
+            const match = f => !q || [f.name, f.pilotKey, PILOT_ROLES[f.pilotKey], PILOT_HOME[f.pilotKey]].some(v => String(v || '').toLowerCase().includes(q));
+            const visible = getCrewVisible();
+            const sinceText = s => { const d = s ? new Date(String(s).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')) : null;
+                return d && !isNaN(d) ? `Friends since ${d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` : ''; };
+            const row = f => {
+                const c = f.isViewer ? '#52525b' : (PILOT_COLORS[f.pilotKey] || '#6366f1');
+                const on = visible.includes(f.pilotKey);
+                const name = escapeHtml(f.name || f.pilotKey);
+                const detail = f.isViewer ? [f.sharedByName ? `Shared by ${f.sharedByName}` : 'View only']
+                    : [PILOT_ROLES[f.pilotKey], PILOT_HOME[f.pilotKey] ? `Home ${PILOT_HOME[f.pilotKey]}` : ''];
+                return `<div class="rounded-xl bg-zinc-900 border border-zinc-800 p-3.5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black shrink-0" style="background:${c}22;color:${c}">${f.isViewer ? '👁' : (f.name || f.pilotKey)[0].toUpperCase()}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-black text-white truncate">${name}</div>
+                            <div class="text-[11px] text-zinc-500 truncate">${escapeHtml(detail.filter(Boolean).join(' · '))}</div>
+                            ${sinceText(f.since) ? `<div class="text-[11px] text-zinc-600 truncate">${sinceText(f.since)}</div>` : ''}
+                        </div>
+                        ${f.isViewer ? '' : `<div onclick="setCrewVisible('${f.pilotKey}', ${!on})" title="${on ? 'Hide from your calendar/map' : 'Show in your calendar/map'}" class="w-9 h-5 rounded-full flex items-center transition-all cursor-pointer px-0.5 shrink-0" style="background:${on ? c + 'cc' : '#3f3f46'}">
+                            <div class="w-4 h-4 rounded-full bg-white shadow transition-transform" style="transform:translateX(${on ? '16px' : '0px'})"></div></div>`}
+                    </div>
+                    <div class="flex items-center gap-4 mt-2.5 pl-[52px]">
+                        ${f.isViewer ? '' : `<button onclick="closeFriendsPage();closeProfile();loadPilot('${f.pilotKey}')" class="text-[10px] font-black uppercase tracking-widest text-blue-400 hover:text-blue-300">View Schedule</button>`}
+                        ${f.pilotKey === myViewerOwner ? '' : `<button onclick="confirmRemoveFriend('${f.pilotKey}', '${name}')" class="text-[10px] font-black uppercase tracking-widest text-zinc-600 hover:text-red-400">Remove</button>`}
+                    </div>
+                </div>`;
+            };
+            const head = t => `<p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 pt-2">${t}</p>`;
+            const real = myFriends.filter(f => !f.isViewer).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            const viewers = myFriends.filter(f => f.isViewer && f.sharedBy !== myPilot);
+            const shownReal = real.filter(match), shownViewers = viewers.filter(match);
+            const pending = myOutgoingRequests.filter(r => !q || String(r.name || r.pilotKey).toLowerCase().includes(q));
+            document.getElementById('friends-page-title').textContent = real.length ? `Friends · ${real.length}` : 'Friends';
+            const requests = myIncomingRequests.length ? head('Requests') + myIncomingRequests.map(r => `
+                <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-amber-950/20 border border-amber-800/40">
+                    <span class="text-sm font-black text-white">${escapeHtml(r.name || r.pilotKey)}</span>
+                    <div class="flex gap-1.5">
+                        <button onclick="respondFriendRequest('${r.pilotKey}', true)" class="px-2.5 py-1 bg-green-600 hover:bg-green-500 text-white rounded-lg text-[9px] font-black uppercase tracking-widest">Accept</button>
+                        <button onclick="respondFriendRequest('${r.pilotKey}', false)" class="px-2.5 py-1 border border-zinc-600 text-zinc-400 hover:text-red-400 rounded-lg text-[9px] font-black uppercase tracking-widest">Decline</button>
+                    </div>
+                </div>`).join('') : '';
+            const html = requests
+                + (shownReal.length ? shownReal.map(row).join('') : '')
+                + (shownViewers.length ? head(`View only · ${shownViewers.length}`) + shownViewers.map(row).join('') : '')
+                + (pending.length ? head('Waiting for them to accept') + pending.map(r => `
+                    <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-zinc-900/40 border border-zinc-800">
+                        <span class="text-sm font-bold text-zinc-400">${escapeHtml(r.name || r.pilotKey)}</span>
+                        <span class="text-[9px] font-black text-zinc-600 uppercase tracking-widest">Pending</span>
+                    </div>`).join('') : '');
+            listEl.innerHTML = html || `<p class="text-sm text-zinc-500 py-6 text-center">${q ? 'No friends match that.' : 'No friends yet. Tap + Add to send a request.'}</p>`;
         }
 
         // ── Share links (Profile → Share My Schedule) ─────────────────────────

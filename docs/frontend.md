@@ -9,7 +9,8 @@ Current behavior only. Past bugs and why things were built this way: `CLAUDE_HIS
 | `initIdentity()` | core/identity.js | Auth check on load; sets myPilot/myViewer; calls `_syncPilotRoster()` before any pilot-dependent UI builds |
 | `_applyIdentityUI()` | crew/visibility-and-profile.js | Shows/hides UI sections based on who's logged in |
 | `_buildCrewVisibilityUI()` | crew/visibility-and-profile.js | Crew toggle switches — admin/viewer/demo only now |
-| `renderFriendsPanel()` | crew/friends.js | Friends list + incoming/outgoing requests; for a real pilot also renders the crew-visibility toggle + Remove inline per row |
+| `renderFriendsPanel()` | crew/friends.js | Friends list + incoming/outgoing requests; for a real pilot also renders the crew-visibility toggle + Remove inline per row. Six rows, then it scrolls |
+| `openFriendsPage()` / `_renderFriendsPage()` | crew/friends.js | Full Friends page from the Profile's "Friends" heading: search, airline, home, friends since, View Schedule |
 | `render()` | views/render.js | Main calendar/list render dispatcher |
 | `renderMap()` | maps/route-map.js | Single pilot monthly route map |
 | `renderAllPilotsMap()` | maps/route-map.js | All-crew monthly map |

@@ -1214,7 +1214,8 @@
                  "Your Crew" list right below this one. -->
             <div id="friends-section">
                 <div class="flex items-center justify-between mb-2">
-                    <label class="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Friends</label>
+                    <!-- Opens the full Friends page (openFriendsPage, crew/friends.js): search and more detail per friend -->
+                    <button onclick="openFriendsPage()" class="flex items-center gap-1 text-[10px] font-black text-zinc-500 hover:text-zinc-300 uppercase tracking-widest">Friends<span id="friends-count"></span><span class="text-zinc-600">›</span></button>
                     <button onclick="openAddFriendModal()" class="text-[10px] font-black text-blue-400 hover:text-blue-300 uppercase tracking-widest">+ Add</button>
                 </div>
                 <p id="friends-help" class="text-[10px] text-zinc-500 mb-3 -mt-1">Only friends can see your schedule, and you can only see theirs. Use the toggle to show or hide someone in your calendar/map without unfriending them.</p>
@@ -1694,6 +1695,22 @@
 </div>
 
 <!-- Confirm Modal -->
+<!-- Friends page — full-page view from the Profile's "Friends" heading: every friend with airline, home, how long
+     you've been friends, show/hide and remove, plus a search. The Profile list stops at six and scrolls. -->
+<div id="friends-page" class="hidden fixed inset-0 z-[1003] bg-zinc-950 flex flex-col">
+    <div class="flex items-center gap-3 px-4 md:px-8 py-3 border-b border-zinc-800 shrink-0" style="padding-top:max(0.75rem,env(safe-area-inset-top))">
+        <button onclick="closeFriendsPage()" class="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors text-lg shrink-0">←</button>
+        <h2 id="friends-page-title" class="flex-1 text-lg md:text-xl font-black text-white truncate">Friends</h2>
+        <button onclick="closeFriendsPage();openAddFriendModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wide shrink-0">+ Add</button>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto" style="padding-bottom:max(1.5rem,env(safe-area-inset-bottom))">
+        <div class="max-w-2xl mx-auto w-full p-4 md:p-8 space-y-4">
+            <input id="friends-page-search" type="search" oninput="_renderFriendsPage()" placeholder="Search friends" class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 text-sm text-zinc-100 placeholder-zinc-600 focus:border-indigo-500 outline-none">
+            <div id="friends-page-list" class="space-y-2"></div>
+        </div>
+    </div>
+</div>
+
 <div id="confirm-modal" class="hidden fixed inset-0 z-[1010] flex items-center justify-center" style="padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom))" onclick="if(event.target===this)_confirmReject()">
     <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
     <div class="relative w-full max-w-xs bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
