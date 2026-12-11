@@ -1,4 +1,4 @@
-// The /demo crew: one fake pilot per supported operation, no Schedaero-only off days, and
+// The /demo crew: NetJets plus four airline pilots, no Schedaero-only off days, and
 // every leg's times worked out in the right time zones.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,11 +9,21 @@ const { DEMO_PILOTS, buildDemoSegments, demoPilotExtras } = require('../lib/demo
 const now = new Date('2026-12-10T18:00:00Z');
 const segs = buildDemoSegments(now);
 
-test('every operation on the join form has a demo pilot', () => {
+test('demo pilots use real join-form operations, NetJets included', () => {
     const join = fs.readFileSync(path.join(__dirname, '..', 'public', 'join.html'), 'utf8');
-    const parsers = [...join.matchAll(/<option value="([a-z_]+)"/g)].map(m => m[1]).filter(p => p !== 'other');
-    const demo = new Set(Object.values(DEMO_PILOTS).map(p => p.parser_type));
-    for (const p of parsers) assert.ok(demo.has(p), `no demo pilot for ${p}`);
+    const parsers = new Set([...join.matchAll(/<option value="([a-z_]+)"/g)].map(m => m[1]));
+    for (const p of Object.values(DEMO_PILOTS)) assert.ok(parsers.has(p.parser_type), p.parser_type);
+    assert.ok(Object.values(DEMO_PILOTS).some(p => p.parser_type === 'manual_netjets'));
+});
+
+test('at least two pilots fly every day', () => {
+    const flying = {};
+    for (const [k, list] of Object.entries(segs)) for (const s of list) {
+        if (s.type === 'flight') (flying[s.departure_time.slice(0, 10)] ||= new Set()).add(k);
+    }
+    for (let d = '2026-11-01'; d <= '2027-01-31'; d = new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10)) {
+        assert.ok((flying[d]?.size || 0) >= 2, `${d}: ${flying[d]?.size || 0} flying`);
+    }
 });
 
 test('no hard or soft off days (those are Schedaero only)', () => {
@@ -29,12 +39,12 @@ test('the window covers last month through next month for every pilot', () => {
     }
 });
 
-test('arrival times follow block time across zones and the date line', () => {
+test('arrival times follow block time across zones', () => {
     const all = Object.values(segs).flat().filter(s => s.type === 'flight');
-    const icn = all.find(s => s.departure_airport === 'ANC' && s.arrival_airport === 'ICN');
-    // 01:30 AKST (10:30Z) + 9 h 50 = 20:20Z = 05:20 KST the next day
-    assert.strictEqual(icn.arrival_time.slice(11, 16), '05:20');
-    assert.strictEqual(Date.parse(icn.arrival_time.slice(0, 10)) - Date.parse(icn.departure_time.slice(0, 10)), 86400000);
+    // Jordan's SLC-PHL red-eye: 22:40 MST + 4 h 20 = 05:00 EST the next morning
+    const redeye = all.find(s => s.departure_airport === 'SLC' && s.arrival_airport === 'PHL');
+    assert.strictEqual(redeye.arrival_time.slice(11, 16), '05:00');
+    assert.strictEqual(Date.parse(redeye.arrival_time.slice(0, 10)) - Date.parse(redeye.departure_time.slice(0, 10)), 86400000);
     for (const s of all) assert.ok(s.arrival_time && s.arrival_time !== s.departure_time, `${s.departure_airport}-${s.arrival_airport}`);
 });
 
@@ -48,5 +58,33 @@ test('NetJets pilot gets a rotation and tour tails that match its legs', () => {
     assert.ok(extra.tour_tails.length >= 3);
     const tails = new Set(segs.blake.filter(s => s.trip !== 'COMMUTE').map(s => s.tail));
     for (const t of extra.tour_tails) assert.ok(tails.has(t.tail));
-    assert.deepStrictEqual(demoPilotExtras('alex', segs.alex), {});
+    assert.deepStrictEqual(demoPilotExtras('morgan', segs.morgan), {});
+});
+
+// ── Simulated live tracking (lib/demo-live.js) ───────────────────────────────
+const demoLive = require('../lib/demo-live');
+
+test('a demo leg is due, taxiing, airborne, then parked on schedule', () => {
+    const l = demoLive.demoLegs(now.getTime()).find(x => x.carrier === 'DAL' && x.blk > 120);
+    const q = { callsigns: 'DAL1', origins: l.origin, deps: new Date(l.depMs).toISOString(), arrivals: new Date(l.arrMs).toISOString() };
+    const at = t => demoLive.flightStatus(q, t);
+    assert.deepStrictEqual(at(l.depMs - 60000).live, []);
+    assert.ok(at(l.depMs + 60000).onGround.DAL1);
+    const mid = (l.depMs + l.arrMs) / 2;
+    assert.deepStrictEqual([at(mid).live, at(mid).airborne], [['DAL1'], ['DAL1']]);
+    assert.deepStrictEqual(at(l.arrMs + 60000).parked, ['DAL1']);
+    const pos = demoLive.livePosition({ callsign: 'DAL1', origin: l.origin, depTime: String(l.depMs / 1000) }, mid);
+    assert.ok(pos.found && !pos.onGround && pos.altFt > 20000 && pos.trail.length > 2);
+    assert.deepStrictEqual(demoLive.livePosition({ callsign: 'DAL1', origin: l.origin, depTime: String(l.depMs / 1000) }, l.arrMs + 60000), { found: false, parked: true, hasBeenAirborne: true });
+});
+
+test('NetJets legs are answered per leg, not per callsign', () => {
+    const legs = demoLive.demoLegs(now.getTime()).filter(x => x.carrier === 'EJA');
+    const a = legs.find((x, i) => legs[i + 1] && legs[i + 1].depMs - x.arrMs < 6 * 3600000 && legs[i + 1].tail === x.tail);
+    const b = legs[legs.indexOf(a) + 1];
+    const cs = `EJA${a.tail}`;
+    const r = demoLive.flightStatus({ njlegs: [`${cs}~${a.origin}~${new Date(a.arrMs).toISOString()}`, `${cs}~${b.origin}~${new Date(b.arrMs).toISOString()}`].join(',') }, (a.depMs + a.arrMs) / 2);
+    assert.strictEqual(r.perLeg[`${cs}~${a.origin}`].live, true);
+    assert.strictEqual(r.perLeg[`${cs}~${b.origin}`].live, false);
+    assert.strictEqual(r.perLeg[`${cs}~${b.origin}`].airborne, false);
 });

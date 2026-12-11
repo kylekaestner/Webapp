@@ -51,7 +51,7 @@ Current behavior only. Past bugs and why things were built this way: `CLAUDE_HIS
 ```js
 PILOT_KEYS / VALID_PILOTS   // same array ref; starts EMPTY for a real session, populated
                              // entirely by _syncPilotRoster() from /api/pilots-directory
-                             // (demo mode starts with its 10 fake pilots, _DEMO_ROSTER)
+                             // (demo mode starts with its 5 fake pilots, _DEMO_ROSTER)
 PILOT_HOME   // { [key]: homeAirport } -- populated from DB by _syncPilotRoster()
              // (data.home_airport || PILOT_HOME[key]) is the safe pattern
 pilotsCache  // { [pilotKey]: apiResponse } -- populated lazily; persists for session
@@ -333,13 +333,15 @@ Opens for every pilot on `WRAPPED_OPENS` (2026-12-15); before that only admin an
 
 ## Demo mode (`/demo` route)
 
-`lib/demo-data.js` has one fake pilot per supported operation: United (alex), Delta (morgan), American (jordan), Southwest (casey), SkyWest (riley), Republic (taylor), GoJet (quinn), Atlas Air (avery), Sun Country (reese), NetJets (blake). Each carries its real `parser_type`/`airline_code`, so per-airline behavior works (NetJets ON TOUR days, EJA tails). `tests/demo-data.test.js` fails if a join-form operation has no demo pilot. The frontend roster (`_DEMO_ROSTER` in core/state.js) must list the same pilots.
+`lib/demo-data.js` has five fake pilots: NetJets (blake, listed first, since tours are what sets CrewSync apart), Delta (morgan), American (jordan), Southwest (casey), SkyWest (riley). Airline schedules look alike in the app, so four is enough; the landing page lists every supported airline. Each carries its real `parser_type`/`airline_code`, so per-airline behavior works (NetJets ON TOUR days, EJA tails). The frontend roster (`_DEMO_ROSTER` in core/state.js) must list the same pilots.
 
 **Invented, modeled on real exports.** The trips copy only the shape of each operation's real schedules: legs a day, report times, red-eyes, reserve blocks, commutes, and what the tail field holds (Delta and GoJet show the aircraft type, American, Southwest and Republic show none). No flight number, routing or date from a real pilot. The repo is public: never paste real schedule data in here.
 
 **No `hard`/`soft` days.** Those are Kyle's Schedaero types. A day off is a day with nothing on it, the same as every real airline schedule.
 
-**Window and stability.** `GET /api/demo/pilots/:key` calls `buildDemoSegments()` on every request. Each pilot repeats a fixed cycle of trips counted from `EPOCH`, so the schedule is the same on every visit, and the window runs from a week before last month to a week after next month (covers a server/visitor month-boundary mismatch). Arrival times come from departure + block time through each airport's zone (`TZ` map; a missing airport throws). The NetJets pilot's tours follow `NETJETS_ROTATION` (7 on/7 off), and `demoPilotExtras()` adds the matching `rotation_history` and `tour_tails`.
+**Window and stability.** `GET /api/demo/pilots/:key` calls `buildDemoSegments()` on every request. Each airline pilot repeats a fixed 14-day cycle counted from `EPOCH` (14 days to match the NetJets 7-on/7-off line), so the schedule is the same on every visit. The phases were picked by trying every combination so at least two pilots fly every day (tested), and the window runs from a week before last month to a week after next month (covers a server/visitor month-boundary mismatch). Arrival times come from departure + block time through each airport's zone (`TZ` map; a missing airport throws). The NetJets pilot's tours follow `NETJETS_ROTATION` (7 on/7 off), and `demoPilotExtras()` adds the matching `rotation_history` and `tour_tails`.
+
+**Simulated live tracking** (`lib/demo-live.js`): no feed has the fake crew, so `/api/demo/flight-status`, `/api/demo/live-position` and `/api/demo/early-landings` answer from the demo schedule in the real endpoints' shapes, and the app's own live code runs unchanged. Every leg flies on time: taxi out from departure, airborne along the great circle (climb 20 min, descent 25 min, cruise altitude by type), taxi in, parked at the scheduled arrival. Legs are matched by departure airport and time (NetJets by departure airport and arrival, per leg, in `perLeg`), never by callsign alone. `/api/demo/airports/cities|coords` redirect to the real lookups. For local testing, `DEMO_CLOCK_SHIFT_MS` moves the simulator's clock to a moment when legs are flying (shift the browser's clock the same amount).
 
 **Identity display**: no login token, so `myPilot`/`myViewer` are both falsy — same state as admin. `_applyIdentityUI()` checks `isDemo` before falling back to the admin label, showing "Demo" instead. Check `isDemo` the same way for any new identity-driven UI text.
 

@@ -56,7 +56,7 @@ Current version: `1.0.14-beta` (`package.json`/`package-lock.json`). Bump it for
 | `cache/` | Server caches, git-ignored, rebuilt automatically (`lib/paths.js` `cachePath()`): `feed-legs.db` (TFMS/TFDM leg history, the NetJets chain depends on it), `swim-state.json` (SWIM routes/positions), `tfms-times.json`, `tfms-airport-config.json`, `tfms-aircraft-types.json`, `trails.json`, `airborne.json`, `parked.json`, `netjets-route-durations.json`. They survive restarts. The old hidden root files (`.swim_state_cache.json`, `feed-cache.db`...) are moved in on first start. Test mode never creates or moves them |
 | `lib/feed-leg-store.js` / `cache/feed-legs.db` | TFMS/TFDM per-leg feed history, one SQLite row per leg, changed legs saved every 10s (separate DB file, git-ignored). See docs/live-tracking.md |
 | `/var/www/crew-calendar` (droplet only) | Crew Calendar at `/crew-calendar`: separate tool, not in this repo or DB; `server.js` only mounts it if the folder exists. See docs/backend-admin.md |
-| `lib/demo-data.js` | Fake crew for `/demo` (read-only preview): one pilot per supported operation, invented trips. docs/frontend.md "Demo mode" |
+| `lib/demo-data.js` / `lib/demo-live.js` | Fake crew for `/demo` (read-only preview): NetJets plus four airline pilots, invented trips, and simulated live tracking from that schedule. docs/frontend.md "Demo mode" |
 | `public/join.html` | New pilot onboarding form |
 | `public/frat-autofill.user.js` | Tampermonkey userscript — autofills Kyle's PRISM SMS flight risk assessments |
 | `lib/swim.js` / `stdds.js` / `tfms.js` / `tfdm.js` (+ `feed-queue.js`) | FAA SWIM feed consumers (SFDPS en-route, STDDS surface/terminal, TFMS flow/route/airport-config, TFDM per-flight runway/phase/delay) (docs/live-tracking.md) |

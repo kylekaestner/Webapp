@@ -61,6 +61,18 @@ app.get('/api/demo/pilots/:pilotKey', (req, res) => {
     res.json({ ...pilot, ...demoPilotExtras(key, segments), segments });
 });
 
+// Demo live tracking: simulated from the demo schedule (lib/demo-live.js), same reply shapes
+// as the real endpoints, so the map and grid show the fake crew flying on time.
+const demoLive = require('../lib/demo-live');
+app.get('/api/demo/flight-status', (req, res) => res.json(demoLive.flightStatus(req.query)));
+app.get('/api/demo/live-position', (req, res) => res.json(demoLive.livePosition(req.query)));
+app.get('/api/demo/early-landings', (req, res) => res.json({ callsigns: [] }));
+// Airport names and coordinates aren't crew data: send the demo to the real lookups.
+app.get('/api/demo/airports/:what(cities|coords)', (req, res) => {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(307, `/api/airports/${req.params.what}${qs}`);
+});
+
 // Join: create a new pilot
 app.post('/api/join', async (req, res) => {
     const { firstName, lastName, base, homeAirport, role, parserType, airlineCode } = req.body;

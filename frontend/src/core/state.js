@@ -320,18 +320,13 @@
         // actually reads, so editing them there silently did nothing. Now every pilot, old or
         // newly joined, goes through the exact same DB-backed registration path.
         // VALID_PILOTS is the same array reference -- always treat them as identical.
-        // Demo roster: one fake pilot per supported operation. Mirrors DEMO_PILOTS in lib/demo-data.js.
+        // Demo roster: NetJets plus four airline pilots. Mirrors DEMO_PILOTS in lib/demo-data.js.
         const _DEMO_ROSTER = [
-            ['alex', 'Alex Rivera', '#3b82f6', 'United · ORD', 'ORD'],
+            ['blake', 'Blake Monroe', '#3b82f6', 'NetJets · BNA', 'BNA'],
             ['morgan', 'Morgan Tate', '#2dd4bf', 'Delta · ATL', 'ATL'],
-            ['jordan', 'Jordan Ellis', '#818cf8', 'American · PHL', 'PHL'],
+            ['jordan', 'Jordan Ellis', '#f472b6', 'American · PHL', 'PHL'],
             ['casey', 'Casey Walsh', '#f97316', 'Southwest · DAL', 'DAL'],
             ['riley', 'Riley Brooks', '#a3e635', 'SkyWest · SLC', 'BOI'],
-            ['taylor', 'Taylor Nguyen', '#f472b6', 'Republic · IND', 'IND'],
-            ['quinn', 'Quinn Harper', '#facc15', 'GoJet · STL', 'STL'],
-            ['avery', 'Avery Stone', '#c084fc', 'Atlas Air · CVG', 'CVG'],
-            ['reese', 'Reese Calder', '#f87171', 'Sun Country · MSP', 'DSM'],
-            ['blake', 'Blake Monroe', '#e2e8f0', 'NetJets · BNA', 'BNA'],
         ];
         const _demoMap = i => Object.fromEntries(_DEMO_ROSTER.map(r => [r[0], r[i]]));
         const PILOT_KEYS   = _isDemo ? _DEMO_ROSTER.map(r => r[0]) : [];
