@@ -71,7 +71,7 @@
                 } else {
                     // Invalid token (4xx, not a network issue) — clear stored token so we don't loop
                     localStorage.removeItem('crewsync_token');
-                    window.location.replace('/');
+                    window.location.replace('/link-invalid'); // a branded "this link isn't valid" page, not the landing page with no word why
                     return;
                 }
             } else if (!isDemo) {

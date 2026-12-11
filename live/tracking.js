@@ -473,6 +473,24 @@ function processPositionUpdate(data, sinceUnixSec = null) {
     if (_flightState[data.hex]) data.hasBeenAirborne = _flightState[data.hex].hasBeenAirborne;
 }
 
+// Per ADS-B host, for the Admin Panel's System Health: last answer, last failure, and failures / rate limits in
+// the last hour. "No aircraft" is an answer (the host works, the flight isn't up); HTTP errors and timeouts fail.
+const _adsbStat = {};
+function _noteAdsb(host, err) {
+    const s = _adsbStat[host] ||= { okAt: null, errAt: null, err: null, fails: [], limited: [] };
+    const now = Date.now();
+    if (!err) { s.okAt = now; return; }
+    s.errAt = now; s.err = String(err).slice(0, 120); s.fails.push(now);
+    if (/HTTP 429/.test(err)) s.limited.push(now);
+    for (const k of ['fails', 'limited']) while (s[k].length && s[k][0] < now - 3600000) s[k].shift();
+}
+function adsbStatus() {
+    const now = Date.now(), out = {};
+    for (const [h, s] of Object.entries(_adsbStat)) out[h] = { okAt: s.okAt, errAt: s.errAt, err: s.err,
+        fails1h: s.fails.filter(t => t > now - 3600000).length, limited1h: s.limited.filter(t => t > now - 3600000).length };
+    return out;
+}
+
 // Fetch live position from ADS-B sources, racing for the fastest response.
 async function fetchAdsbPosition(callsign) {
     // airplanes.live now 403s every request until a project registers by email (2,780 failures
@@ -482,8 +500,12 @@ async function fetchAdsbPosition(callsign) {
         `https://opendata.adsb.fi/api/v2/callsign/${encodeURIComponent(callsign)}`
     ];
     const trySource = async (url) => {
-        const resp = await fetch(url, { signal: AbortSignal.timeout(7000) });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status} from ${new URL(url).hostname}`);
+        const host = new URL(url).hostname;
+        let resp;
+        try { resp = await fetch(url, { signal: AbortSignal.timeout(7000) }); }
+        catch (e) { _noteAdsb(host, e?.name === 'TimeoutError' ? 'timeout' : String(e?.message || e)); throw e; }
+        if (!resp.ok) { _noteAdsb(host, `HTTP ${resp.status}`); throw new Error(`HTTP ${resp.status} from ${host}`); }
+        _noteAdsb(host, null);
         const json = await resp.json();
         const aircraft = json?.ac;
         if (!aircraft || aircraft.length === 0) throw new Error(`no aircraft at ${new URL(url).hostname}`);
@@ -1116,7 +1138,7 @@ return {
     _callsignToHex, _parkedCallsigns, _parkedAt, _parkedOrigin, markParked, legOverFrom,
     unpark, unparkIfNewLeg, parkedForLeg, airborneForLeg, airborneBeforeArr, isParked, isParkedForOrigin,
     _swimTrailBackfilled, _earlyLandings, _everAirborneCallsigns, _everAirborneAt, markAirborne, _everAirborneOrigin,
-    processPositionUpdate, fetchAdsbPosition, resolveRouteWaypoints, matchesExpectedOrigin, fetchLivePosition, _stuckDueSnapshot,
+    processPositionUpdate, fetchAdsbPosition, adsbStatus, resolveRouteWaypoints, matchesExpectedOrigin, fetchLivePosition, _stuckDueSnapshot,
     deriveServerCallsign, ADSB_LOOKAHEAD_MS, SWIM_LOOKAHEAD_MS, POLLER_LOOKBACK_MS, _routeDurations, _routeDurationRecorded,
     _recordRouteDuration, _crossOperatorRouteDurationMin,
 };

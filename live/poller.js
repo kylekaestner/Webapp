@@ -23,7 +23,10 @@ const {
     _pollNetjetsLegCreation, fetchLivePosition, processPositionUpdate, _liveCache, _posTrail,
 } = deps;
 
+// For the Admin Panel: is the 15 s pass still running.
+const _pollStat = { lastAt: null, runs: 0 };
 async function runActiveFlightPoller() {
+    _pollStat.lastAt = Date.now(); _pollStat.runs++;
     const db = getDB();
     const now = new Date();
     // SQL-level prefilter only — deliberately widened well beyond either real window above to
@@ -254,5 +257,6 @@ async function runActiveFlightPoller() {
 
 return {
     runActiveFlightPoller,
+    pollerStatus: () => ({ ..._pollStat }),
 };
 };

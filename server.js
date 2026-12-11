@@ -24,12 +24,19 @@ const TEST = process.env.CREWSYNC_TEST === '1';
 // Admin dashboard: the Schedaero session's last check, and console.error calls in the last 24h.
 let _schedaeroStatus = null;
 const _errorTimes = [];
+const _recentErrors = []; // last 8 { at, msg } for the Admin Panel's System Health; tokens masked
 {
     const _origError = console.error.bind(console);
     console.error = (...args) => {
         const t = Date.now();
         _errorTimes.push(t);
         while (_errorTimes.length && _errorTimes[0] < t - 86400000) _errorTimes.shift();
+        try {
+            const msg = args.map(a => a instanceof Error ? a.message : typeof a === 'string' ? a : JSON.stringify(a)).join(' ')
+                .replace(/(token"?\s*[:=]\s*"?|[?&]u=)[^"&\s,}]+/gi, '$1***').slice(0, 240);
+            _recentErrors.push({ at: t, msg });
+            if (_recentErrors.length > 8) _recentErrors.shift();
+        } catch (_) {}
         _origError(...args);
     };
 }
@@ -931,7 +938,7 @@ const {
     _callsignToHex, _parkedCallsigns, _parkedAt, _parkedOrigin, markParked, legOverFrom,
     unpark, unparkIfNewLeg, parkedForLeg, airborneForLeg, airborneBeforeArr, isParked, isParkedForOrigin,
     _swimTrailBackfilled, _earlyLandings, _everAirborneCallsigns, _everAirborneAt, markAirborne, _everAirborneOrigin,
-    processPositionUpdate, fetchAdsbPosition, resolveRouteWaypoints, matchesExpectedOrigin, fetchLivePosition, _stuckDueSnapshot,
+    processPositionUpdate, fetchAdsbPosition, adsbStatus, resolveRouteWaypoints, matchesExpectedOrigin, fetchLivePosition, _stuckDueSnapshot,
     deriveServerCallsign, ADSB_LOOKAHEAD_MS, SWIM_LOOKAHEAD_MS, POLLER_LOOKBACK_MS, _routeDurations, _routeDurationRecorded,
     _recordRouteDuration, _crossOperatorRouteDurationMin,
 } = require('./live/tracking').init({ TEST, aptKey, getDB, pruneFlightLog, sameAirport, _aptCoords, norm3Airport, tfms, tfdm, navdata, vnas, swim, NJ_CALLSIGN_RE, _njLegGate, _njFlyingLeg, _njLegFor, _njRouteOnly, _tfmsLegFlown, stdds, sjjFlightNumber, ejaFlightNumber });
@@ -947,7 +954,7 @@ if (!TEST) setTimeout(checkNetjetsTourReminders, 10000);
 if (!TEST) setInterval(checkNetjetsTourReminders, 6 * 60 * 60 * 1000);
 
 // The active-flight poller (live/poller.js).
-const { runActiveFlightPoller } = require('./live/poller').init({ getDB, SWIM_LOOKAHEAD_MS, fetchAdsbPosition, swim, stdds, tfms, tfdm, _aptTimezone, localTZToUTC, POLLER_LOOKBACK_MS, ADSB_LOOKAHEAD_MS, deriveServerCallsign, isParked, unparkIfNewLeg, matchesExpectedOrigin, unpark, markAirborne, _getOnDutyNetjetsPilots, _pollNetjetsLegCreation, fetchLivePosition, processPositionUpdate, _liveCache, _posTrail });
+const { runActiveFlightPoller, pollerStatus: _pollerStatus } = require('./live/poller').init({ getDB, SWIM_LOOKAHEAD_MS, fetchAdsbPosition, swim, stdds, tfms, tfdm, _aptTimezone, localTZToUTC, POLLER_LOOKBACK_MS, ADSB_LOOKAHEAD_MS, deriveServerCallsign, isParked, unparkIfNewLeg, matchesExpectedOrigin, unpark, markAirborne, _getOnDutyNetjetsPilots, _pollNetjetsLegCreation, fetchLivePosition, processPositionUpdate, _liveCache, _posTrail });
 
 if (!TEST) setInterval(runActiveFlightPoller, 15000);
 // Run once at startup so the first client poll already has trail data
@@ -1263,9 +1270,18 @@ function logEvent(pilotKey, event) {
 // Endpoints (routes/). Registered here, after everything they use exists; same-prefix routes keep their order.
 require('./routes/pilots')(app, { SCHEDAERO_SAVED, getDB, _resolvePilotToken, _canViewPilot, getParserForPilot, requireCanViewPilot, _airportCities, upload, _handlePilotUpload, norm3Airport, cleanText, cleanAirport, _computeSeamWindow, ejaFlightNumber, _closeOutTourLegs, generateToken, requireAdmin, syncPilotICS, requireKyle, isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, schedaeroSyncMonths });
 require('./routes/social')(app, { maskedSchedaeroCreds, getDB, _resolvePilotToken, _getFriendsData, VIEWER_PENDING_LIMIT, _unhideFromEachOther, _notifyPilot, pushToAll, requireKyle, getSchedaeroCreds, isSchedaeroUrl, saveSchedaeroCreds, requireSettingsAccess, _resolveIntelAuthor, WRAPPED_OPENS, WRAPPED_PREVIEW, _wrappedAll, wrappedCrossings, _wrappedHelpers, _airportCities, wrappedPercentiles, _shareLinkOwner, _shareLinkJson, cleanText, SHARE_LINK_LIMIT, generateToken, logEvent });
-require('./routes/admin')(app, { getDB, _resolvePilotToken, _getFriendsData, _unhideFromEachOther, _notifyPilot, express, _stuckDueSnapshot, tfms, netjets, _getOnDutyNetjetsPilots, tfdm, _liveCache, rosterPwOk, ROSTER_COOKIE, rosterAuth, cleanText, generateToken, rosterCookieOk, path, ejaFlightNumber, norm3Airport, _tfmsLegCancelled, _tfmsLegArrived, _tfmsLegFlown, _lookupTzForAirport, resolveNetjetsLegsForDisplay, _tfmsOnlyFlownLegs, _collapseSameDepartureLegs, localTZToUTC, _njLegFor, _njLegDone, _njFlyingLeg, _njHiddenReason, PORT, escHtml, upload, requireAdmin, _netjetsTourStartServer, getSchedaeroStatus: () => _schedaeroStatus, swim, stdds, fs, _errorTimes });
+require('./routes/admin')(app, { getDB, _resolvePilotToken, _getFriendsData, _unhideFromEachOther, _notifyPilot, express, _stuckDueSnapshot, tfms, netjets, _getOnDutyNetjetsPilots, tfdm, _liveCache, rosterPwOk, ROSTER_COOKIE, rosterAuth, cleanText, generateToken, rosterCookieOk, path, ejaFlightNumber, norm3Airport, _tfmsLegCancelled, _tfmsLegArrived, _tfmsLegFlown, _lookupTzForAirport, resolveNetjetsLegsForDisplay, _tfmsOnlyFlownLegs, _collapseSameDepartureLegs, localTZToUTC, _njLegFor, _njLegDone, _njFlyingLeg, _njHiddenReason, PORT, escHtml, upload, requireAdmin, _netjetsTourStartServer, getSchedaeroStatus: () => _schedaeroStatus, swim, stdds, fs, _errorTimes, _recentErrors, adsbStatus, pollerStatus: () => _pollerStatus() });
 require('./routes/live')(app, { express, _resolvePilotToken, getDB, _earlyLandings, sameAirport, isParked, parkedForLeg, _liveCache, tfms, tfdm, _everAirborneOrigin, _parkedOrigin, _njLegFor, NJ_CALLSIGN_RE, legOverFrom, _tfmsLegFlown, _everAirborneCallsigns, airborneForLeg, _njLegDone, _njFlyingLeg, _njLegGate, swim, unparkIfNewLeg, stdds, matchesExpectedOrigin, unpark, markAirborne, norm3Airport, ADSB_CACHE_TTL, LIVE_TTL, fetchLivePosition, _callsignToHex, _posTrail, _flightState, processPositionUpdate, _trailSeedPromise, _swimTrailBackfilled, fetchAdsbPosition, _airportCities, _aptCoords });
 require('./routes/pages')(app, { path, sendAppHtml, DEMO_PILOTS, buildDemoSegments, getDB, cleanText, generateToken, cleanAirport });
+
+// Error pages (lib/error-pages.js). A login link that no longer resolves lands here from the app (core/identity.js).
+// Anything no route answered: JSON for /api/, the branded 404 page for everything else.
+const { notFoundPage, serverErrorPage, linkInvalidPage } = require('./lib/error-pages');
+app.get('/link-invalid', (req, res) => res.status(401).type('html').send(linkInvalidPage()));
+app.use((req, res) => {
+    if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+    res.status(404).type('html').send(notFoundPage());
+});
 
 // Start server
 // Malformed JSON: log who sent it, since the default handler prints only a stack with no request
@@ -1275,6 +1291,17 @@ app.use((err, req, res, next) => {
     const body = String(err.body || '').slice(0, 200).replace(/(token"?\s*[:=]\s*"?)[^"&\s,}]+/gi, '$1***');
     console.error(`[bad-json] ${new Date().toISOString()} ${req.ip} ${req.method} ${req.path} ua=${String(req.get('user-agent') || '').slice(0, 80)} body=${JSON.stringify(body)}`);
     res.status(400).json({ error: 'Invalid JSON' });
+});
+// Everything else that threw: logged here, never sent back. Express's own handler printed the stack trace
+// (file paths included) to whoever caused it, since the server doesn't run with NODE_ENV=production.
+// A 4xx from a body parser or upload (too large, bad multipart) keeps its code and short message.
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status || err.statusCode || 500;
+    if (status >= 500) console.error(`[error] ${req.method} ${req.path}: ${err.stack || err.message || err}`);
+    const api = req.path.startsWith('/api/');
+    if (status < 500) return api ? res.status(status).json({ error: err.expose ? err.message : 'Bad request' }) : res.status(status).type('html').send(notFoundPage());
+    return api ? res.status(500).json({ error: 'Server error' }) : res.status(500).type('html').send(serverErrorPage());
 });
 
 if (!TEST) app.listen(PORT, () => {

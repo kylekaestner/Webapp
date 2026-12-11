@@ -134,6 +134,11 @@ Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", 
   - server start, memory, and `console.error` calls in 24h (counted by a wrapper in server.js)
   - the Schedaero keepalive or auto-sync result (`_schedaeroStatus`, memory only, so it reads "not checked" right after a restart)
   - when the crew calendar page was last built
+  - the 15 s live poller's last run (`pollerStatus()` in live/poller.js; red past 60 s)
+  - each ADS-B host's last answer, failures and 429s in the last hour (`adsbStatus()` in live/tracking.js; "no aircraft" counts as an answer)
+  - the FAA NASR cycle in data/nasr/airports.json and the next one 28 days on (amber 3 days out, red when overdue)
+  - version, the deployed commit (`git log -1` read once at startup), Node version
+  - the last 8 `console.error` messages, tokens and `u=` values masked (`_recentErrors` in server.js)
 
 Below those are the totals (flights, airports, active this week, Crew Intel tips), feature adoption, upload activity, Crew Intel by category, top airports and usage.
 
@@ -198,3 +203,10 @@ A non-200 schedule-fetch response logs the actual HTTP status + a response snipp
 ## Malformed JSON requests
 
 A request with an unparseable JSON body gets `400 {"error":"Invalid JSON"}` and one `[bad-json]` line in the error log with the time, IP, method, path, user agent and first 200 characters of the body. Token values in that body are masked.
+
+## Error pages (lib/error-pages.js)
+
+Registered last in server.js, after every route. Pages get a branded page (logo, code, one line, a button back in); `/api/` always answers JSON, since the app reads it.
+- **404:** no route answered. `/api/...` → `{"error":"Not found"}`, anything else → the 404 page.
+- **500:** any error a route throws. Logged as `[error] METHOD path: stack`, never sent back: Express's own handler printed the stack trace with file paths to the caller, because the server doesn't run with `NODE_ENV=production`. `/api/...` → `{"error":"Server error"}`. A 4xx from a body parser or upload keeps its code.
+- **`/link-invalid` (401):** where the app sends a login link that no longer resolves (core/identity.js), in place of the landing page with no explanation. It tells the person to ask whoever sent the link for a new one.

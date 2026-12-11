@@ -281,10 +281,44 @@ async function openAdminPanel(tab = 'users') {
             const sysRows = `${feedRows}
                 <div class="text-[11px] text-zinc-400 pt-1">Server up since ${new Date(sys.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${sys.rssMb} MB memory · ${sys.errors24h} error${sys.errors24h === 1 ? '' : 's'} in 24 h</div>
                 <div class="text-[11px] text-zinc-400">Schedaero: ${sa ? `<span style="color:${sa.ok ? '#22c55e' : '#ef4444'}">${sa.ok ? 'OK' : 'failing'}</span> · ${escapeHtml(sa.msg || '')} · ${_adminAgo(sa.at)}` : 'not checked since the last restart'}</div>
-                <div class="text-[11px] text-zinc-400">Crew calendar built ${sys.crewCalendarBuilt ? _adminAgo(sys.crewCalendarBuilt) : '—'}</div>`;
+                <div class="text-[11px] text-zinc-400">Crew calendar built ${sys.crewCalendarBuilt ? _adminAgo(sys.crewCalendarBuilt) : '—'}</div>
+                ${_adminSysExtra(sys)}`;
             return card(`Needs Attention${att.attention.length ? ` · ${att.attention.length}` : ''}`, items)
                 + card('NetJets Today', nj)
                 + card('System Health', sysRows);
+        }
+
+        // The rest of System Health: live poller, ADS-B hosts, FAA data cycle, what's deployed, recent errors.
+        function _adminSysExtra(sys) {
+            const dot = c => `<span class="w-2 h-2 rounded-full shrink-0" style="background:${c}"></span>`;
+            const row = (c, name, txt) => `<div class="flex items-center gap-2 text-[11px]">${dot(c)}<span class="text-zinc-300 w-36 shrink-0">${escapeHtml(name)}</span><span class="text-zinc-500 truncate">${txt}</span></div>`;
+            const now = Date.now();
+            let html = '<div class="pt-2"></div>';
+            const p = sys.poller;
+            if (p) html += row(p.lastAt && now - p.lastAt < 60000 ? '#22c55e' : '#ef4444', 'Live poller (15 s)',
+                p.lastAt ? `last run ${_adminAgo(p.lastAt)} · ${p.runs.toLocaleString()} runs since restart` : 'not run yet');
+            const hosts = Object.entries(sys.adsb || {});
+            if (!hosts.length) html += row('#71717a', 'ADS-B', 'no calls since the restart');
+            for (const [h, a] of hosts) {
+                const fresh = a.okAt && now - a.okAt < 15 * 60000;
+                const c = a.limited1h ? '#f59e0b' : fresh && !a.fails1h ? '#22c55e' : fresh ? '#f59e0b' : '#ef4444';
+                const bits = [a.okAt ? `answered ${_adminAgo(a.okAt)}` : 'never answered'];
+                if (a.fails1h) bits.push(`${a.fails1h} failed in 1 h${a.limited1h ? ` (${a.limited1h} rate-limited)` : ''}`);
+                if (a.err && a.errAt && (!a.okAt || a.errAt > a.okAt)) bits.push('last: ' + escapeHtml(a.err));
+                html += row(c, 'ADS-B ' + h.replace(/^(api|opendata)\./, ''), bits.join(' · '));
+            }
+            if (sys.nasr) {
+                const days = Math.round((Date.parse(sys.nasr.next + 'T00:00:00Z') - now) / 86400000);
+                html += row(days < 0 ? '#ef4444' : days <= 3 ? '#f59e0b' : '#22c55e', 'FAA airport data',
+                    `cycle ${sys.nasr.cycle} · next ${sys.nasr.next}${days < 0 ? ` (due ${-days} d ago: run scripts/update-nasr-airports.js)` : days <= 3 ? ` (in ${days} d)` : ''}`);
+            }
+            const d = sys.deployed;
+            html += `<div class="text-[11px] text-zinc-400 pt-1">Version ${escapeHtml(sys.version || '?')}${d ? ` · commit <span class="font-mono text-zinc-300">${escapeHtml(d.commit)}</span> from ${_adminAgo(Date.parse(d.at))} · ${escapeHtml(d.subject)}` : ''} · Node ${escapeHtml(sys.node || '')}</div>`;
+            const errs = sys.recentErrors || [];
+            html += errs.length
+                ? `<details class="text-[11px] pt-1"><summary class="text-zinc-400 cursor-pointer">Last ${errs.length} error${errs.length === 1 ? '' : 's'}</summary>${errs.map(e => `<div class="text-zinc-500 py-0.5 break-all"><span class="text-zinc-400">${_adminAgo(e.at)}</span> · ${escapeHtml(e.msg)}</div>`).join('')}</details>`
+                : '<div class="text-[11px] text-zinc-500 pt-1">No errors since the restart</div>';
+            return html;
         }
 
         function renderAdminDashboard(s, att) {

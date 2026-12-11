@@ -2,6 +2,21 @@
 // everything it hands over exists, in the same spot the routes used to be registered from.
 // ROOT: the project folder (server.js's own __dirname); file paths below are relative to it.
 const ROOT = require('path').join(__dirname, '..');
+// What's deployed, read once at startup: the commit the droplet's checkout is on and when it was made.
+let _deployed = null;
+try {
+    const out = require('child_process').execSync('git log -1 --format=%h%x09%cI%x09%s', { cwd: ROOT, timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('\t');
+    _deployed = { commit: out[0], at: out[1], subject: (out[2] || '').slice(0, 100) };
+} catch (_) {}
+// FAA NASR data: the cycle in data/nasr/airports.json; the next one is 28 days later (scripts/update-nasr-airports.js).
+function _nasrCycle() {
+    try {
+        const cycle = JSON.parse(require('fs').readFileSync(require('path').join(ROOT, 'data', 'nasr', 'airports.json'), 'utf8')).cycle;
+        const next = new Date(Date.parse(cycle + 'T00:00:00Z') + 28 * 86400000).toISOString().slice(0, 10);
+        return { cycle, next };
+    } catch (_) { return null; }
+}
+
 module.exports = function register(app, deps) {
     const {
         getDB, _resolvePilotToken, _getFriendsData, _unhideFromEachOther, _notifyPilot, express,
@@ -11,7 +26,7 @@ module.exports = function register(app, deps) {
         _lookupTzForAirport, resolveNetjetsLegsForDisplay, _tfmsOnlyFlownLegs, _collapseSameDepartureLegs, localTZToUTC, _njLegFor,
         _njLegDone, _njFlyingLeg, _njHiddenReason, PORT, escHtml, copyText,
         upload, copy, addViewer, requireAdmin, _netjetsTourStartServer, getSchedaeroStatus,
-        swim, stdds, fs, _errorTimes,
+        swim, stdds, fs, _errorTimes, _recentErrors, adsbStatus, pollerStatus,
     } = deps;
 
 // Any pilot's current friends/incoming/outgoing -- powers the Friends toggle list in the admin
@@ -897,7 +912,10 @@ app.get('/api/admin/attention', requireAdmin, async (req, res) => {
             attention, netjets,
             system: { feeds, liveFeeds: process.env.LIVE_FEEDS === '1', startedAt: now - Math.round(process.uptime() * 1000),
                 rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576),
-                errors24h: _errorTimes.filter(t => t > now - 86400000).length, schedaero: getSchedaeroStatus(), crewCalendarBuilt },
+                errors24h: _errorTimes.filter(t => t > now - 86400000).length, schedaero: getSchedaeroStatus(), crewCalendarBuilt,
+                version: require('../package.json').version, deployed: _deployed, node: process.version,
+                adsb: adsbStatus ? adsbStatus() : {}, poller: pollerStatus ? pollerStatus() : null,
+                recentErrors: (_recentErrors || []).slice().reverse(), nasr: _nasrCycle() },
         });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
