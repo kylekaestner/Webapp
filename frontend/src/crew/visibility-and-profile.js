@@ -147,6 +147,9 @@
             const wrappedSection = document.getElementById('wrapped-profile-section');
             if (wrappedSection) wrappedSection.classList.toggle('hidden', !wrappedAvailable());
 
+            // Feedback (profile/report.js): signed-in pilots and view-only accounts. Admin reads them instead.
+            document.getElementById('report-section')?.classList.toggle('hidden', isDemo || (!myPilot && !myViewer));
+
             // Hide mobile upload nav button for viewers and demo
             const uploadNav = document.getElementById('btn-upload-nav');
             if (uploadNav) uploadNav.classList.toggle('hidden', myViewer || isDemo);

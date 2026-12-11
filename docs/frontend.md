@@ -232,7 +232,8 @@ Refreshes after 5 minutes backgrounded.
 | `#drew-ics-modal` | "Sync Schedule (Drew)" button | Drew's RosterBuster ICS URL |
 | `#ics-sync-modal` | "Sync Schedule" button | Generic ICS URL |
 | `#mobile-upload-sheet` | Mobile nav Upload button | Mobile upload/sync |
-| `#profile-sheet` | Avatar button / sidebar identity row | Identity, link, crew visibility, notifications |
+| `#profile-sheet` | Avatar button / sidebar identity row | Identity, link, crew visibility, notifications, Feedback ("Report a Problem or Request", pilots and view-only accounts) |
+| `#report-modal` | Profile → Feedback | Contact Admin: one text box, Send (profile/report.js; read in Admin → Reports, docs/backend-admin.md) |
 | `#admin-panel` | Profile → "Manage Users" | User list + dashboard |
 | `#edit-user-modal` | "+" or Edit in admin panel | Add/edit pilot or viewer |
 | `#overlap-detail-modal` | "Also Nearby" row tap | Expanded crossing detail |

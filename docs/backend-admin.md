@@ -110,6 +110,8 @@ GET  /api/notifications / PATCH /read
 GET  /api/push/vapid-key / POST /api/push/subscribe
 PUT  /api/pilots/:key/rotation            NetJets duty rotation (admin-or-self)
 PUT  /api/pilots/:key/tour-tail           NetJets per-tour tail + start airport (admin-or-self)
+POST /api/reports                         send admin a problem report or request — token required (any account)
+GET  /api/admin/reports / DELETE /:id     admin only: read all reports / delete one
 GET  /api/health                          health check
 GET  /admin/users                         admin user management page
 GET  /api/pilots/:key/here-now            debug: HERE-NOW priority-chain reimplementation
@@ -117,7 +119,7 @@ GET  /api/pilots/:key/here-now            debug: HERE-NOW priority-chain reimple
 
 ## Admin panel (`openAdminPanel()`, frontend/src/admin/admin.js)
 
-Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard/Friends/Intel tab switcher (`switchAdminTab()`).
+Full-page takeover (`#admin-panel`), header with back arrow/title/"+ Add User", Users/Dashboard/Friends/Intel/Reports tab switcher (`switchAdminTab()`). On a phone the tab row scrolls sideways like the pilot pills, and switching scrolls the chosen tab into view.
 
 **Users tab**: `loadAdminUsers()` → `/api/pilots` → `renderAdminUserList()` as a responsive card grid, search box (`#admin-user-search` → `filterAdminUsers()`). Each pilot who uploads by hand shows "Last upload: <date> (Nd ago)", amber after 35 days or never (`last_upload` = latest `upload:schedule`/`upload:cc-schedule` in `usage_events`). Synced pilots (ICS, Schedaero, NetJets 7&7 with no uploads) show none. No reminders are sent: push needs HTTPS, which the droplet doesn't have.
 
@@ -145,6 +147,8 @@ Below those are the totals (flights, airports, active this week, Crew Intel tips
 **Friends tab** (`loadAdminFriends()`, `GET /api/admin/friendships`, admin only: every account with its `hidden_crew`, and every `friend_requests` row): pending requests across everyone, newest first, each with Accept (`POST /api/admin/friends`, which upgrades the pending row and notifies both) and Cancel (`DELETE /api/admin/friends`); then a card per pilot and per view-only account with their friends, view-only friends, whom they hide from their own view (friends only: a hidden non-friend is a leftover from before friendships and changes nothing), and "No friends yet" outlined. Edit opens the Edit User modal (loading the Users list first if the panel opened on this tab).
 
 **Intel tab** (`loadAdminIntel()`): every Crew Intel entry from `GET /api/intel`, newest first by edit or add time, with airport, category, score, author and Delete (`DELETE /api/intel/:id`, which admin may use on any entry).
+
+**Reports tab** (`loadAdminReports()`, frontend/src/profile/report.js; `GET /api/admin/reports`, admin only): what pilots sent from Profile → Feedback → "Report a Problem or Request" (Contact Admin box), newest first: who, when, the message, and a Details fold with what the app attached (version and build, view, whose schedule and month, parser, device, window size, home-screen app or not, the last few app errors). Delete (`DELETE /api/admin/reports/:id`). That's all it is: a way to reach admin. No status, no reply, nothing goes back to the pilot. `POST /api/reports` (routes/reports.js) takes any signed-in account's token, keeps only known context keys, masks `u=`/`token=` values, caps the message at 2000 characters, and allows 10 a day per account. Table `reports` (lib/db.js). `tests/reports.test.js`.
 
 **Edit/Add User modal (`#edit-user-modal`)**: view-only toggle (role='viewer', hides pilot-specific fields); airline selector determines `parser_type` (GoJet→`ics_rosterbuster`, SkyWest→`vcs_skywest`, Republic→`csv`, Sun Country→`ics_scx`, Atlas Air→`ics_ecrew`, Delta→`ics_delta_micrew`, American→`ics_american`, Southwest→`ics_southwest`, United→`ics_united` (United ID + calendar password via the United Calendar modal, see docs/schedule-logic.md), SpiritJets(corporate)→`schedaero`, NetJets(admin-only)→`manual_netjets`, Other→`other`); friends toggle list (`#edit-user-friends-section`), friends first with each friendship's start date, then the rest dimmed, and above it the pilot's pending requests, sent and received, with Accept and Cancel (`#edit-user-requests`); `saveUser()` → POST/PUT `/api/pilots`; after save alerts the generated `?u=TOKEN` personal link.
 

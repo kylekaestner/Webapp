@@ -1270,6 +1270,7 @@ function logEvent(pilotKey, event) {
 // Endpoints (routes/). Registered here, after everything they use exists; same-prefix routes keep their order.
 require('./routes/pilots')(app, { SCHEDAERO_SAVED, getDB, _resolvePilotToken, _canViewPilot, getParserForPilot, requireCanViewPilot, _airportCities, upload, _handlePilotUpload, norm3Airport, cleanText, cleanAirport, _computeSeamWindow, ejaFlightNumber, _closeOutTourLegs, generateToken, requireAdmin, syncPilotICS, requireKyle, isSchedaeroUrl, fetchSchedaeroMonth, importSchedaeroEvents, getSchedaeroCreds, schedaeroSyncMonths });
 require('./routes/social')(app, { maskedSchedaeroCreds, getDB, _resolvePilotToken, _getFriendsData, VIEWER_PENDING_LIMIT, _unhideFromEachOther, _notifyPilot, pushToAll, requireKyle, getSchedaeroCreds, isSchedaeroUrl, saveSchedaeroCreds, requireSettingsAccess, _resolveIntelAuthor, WRAPPED_OPENS, WRAPPED_PREVIEW, _wrappedAll, wrappedCrossings, _wrappedHelpers, _airportCities, wrappedPercentiles, _shareLinkOwner, _shareLinkJson, cleanText, SHARE_LINK_LIMIT, generateToken, logEvent });
+require('./routes/reports')(app, { getDB, _resolvePilotToken, requireAdmin, logEvent });
 require('./routes/admin')(app, { getDB, _resolvePilotToken, _getFriendsData, _unhideFromEachOther, _notifyPilot, express, _stuckDueSnapshot, tfms, netjets, _getOnDutyNetjetsPilots, tfdm, _liveCache, rosterPwOk, ROSTER_COOKIE, rosterAuth, cleanText, generateToken, rosterCookieOk, path, ejaFlightNumber, norm3Airport, _tfmsLegCancelled, _tfmsLegArrived, _tfmsLegFlown, _lookupTzForAirport, resolveNetjetsLegsForDisplay, _tfmsOnlyFlownLegs, _collapseSameDepartureLegs, localTZToUTC, _njLegFor, _njLegDone, _njFlyingLeg, _njHiddenReason, PORT, escHtml, upload, requireAdmin, _netjetsTourStartServer, getSchedaeroStatus: () => _schedaeroStatus, swim, stdds, fs, _errorTimes, _recentErrors, adsbStatus, pollerStatus: () => _pollerStatus() });
 require('./routes/live')(app, { express, _resolvePilotToken, getDB, _earlyLandings, sameAirport, isParked, parkedForLeg, _liveCache, tfms, tfdm, _everAirborneOrigin, _parkedOrigin, _njLegFor, NJ_CALLSIGN_RE, legOverFrom, _tfmsLegFlown, _everAirborneCallsigns, airborneForLeg, _njLegDone, _njFlyingLeg, _njLegGate, swim, unparkIfNewLeg, stdds, matchesExpectedOrigin, unpark, markAirborne, norm3Airport, ADSB_CACHE_TTL, LIVE_TTL, fetchLivePosition, _callsignToHex, _posTrail, _flightState, processPositionUpdate, _trailSeedPromise, _swimTrailBackfilled, fetchAdsbPosition, _airportCities, _aptCoords });
 require('./routes/pages')(app, { path, sendAppHtml, DEMO_PILOTS, buildDemoSegments, demoPilotExtras, getDB, cleanText, generateToken, cleanAirport });
@@ -1445,7 +1446,7 @@ if (!TEST) {
 
 // What tests/ use. Only in test mode, so nothing changes for the running server.
 if (TEST) module.exports = {
-    app,
+    app, getDB,
     norm3Airport, sameAirport, aptKey,
     parseICS, parseRosterBusterICS, parseDeltaMiCrewICS, parseAmericanICS, parseSouthwestICS, parseECrewICS, parseUnitedCCSICS,
     parseCSV, parseVCS_skywest, parseCcScheduleText, parseSchedaeroData, autoDetectParser,

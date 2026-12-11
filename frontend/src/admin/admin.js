@@ -7,16 +7,19 @@ async function openAdminPanel(tab = 'users') {
         }
 
         async function switchAdminTab(tab) {
-            const tabs = { users: 'admin-user-list', dashboard: 'admin-dashboard-pane', friends: 'admin-friends-pane', intel: 'admin-intel-pane' };
+            const tabs = { users: 'admin-user-list', dashboard: 'admin-dashboard-pane', friends: 'admin-friends-pane', intel: 'admin-intel-pane', reports: 'admin-reports-pane' };
             if (!tabs[tab]) tab = 'users';
             for (const [t, pane] of Object.entries(tabs)) {
-                document.getElementById(`admin-tab-${t}`).className = `flex-1 md:flex-none md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest transition-colors ${t === tab ? 'bg-indigo-600 text-white' : 'bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'}`;
+                document.getElementById(`admin-tab-${t}`).className = `flex-none px-5 md:px-10 py-2.5 rounded-xl font-black uppercase text-xs tracking-widest whitespace-nowrap transition-colors ${t === tab ? 'bg-indigo-600 text-white' : 'bg-zinc-800/60 text-zinc-400 hover:text-zinc-200'}`;
                 document.getElementById(pane).classList.toggle('hidden', t !== tab);
             }
+            // On a phone the tab row scrolls sideways: bring the chosen tab into view.
+            document.getElementById(`admin-tab-${tab}`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
             document.getElementById('admin-add-user-btn').classList.toggle('hidden', tab !== 'users');
             if (tab === 'users') await loadAdminUsers();
             else if (tab === 'dashboard') await loadAdminDashboard();
             else if (tab === 'friends') await loadAdminFriends();
+            else if (tab === 'reports') await loadAdminReports();
             else await loadAdminIntel();
         }
 
