@@ -88,3 +88,22 @@ test('NetJets legs are answered per leg, not per callsign', () => {
     assert.strictEqual(r.perLeg[`${cs}~${b.origin}`].live, false);
     assert.strictEqual(r.perLeg[`${cs}~${b.origin}`].airborne, false);
 });
+
+test('every demo airport is the airport the app thinks it is (zone and coordinates)', () => {
+    // HHI is Wheeler AAF in Hawaii, not Hilton Head (KHXD): the app read a Georgia leg's
+    // arrival in Hawaii time and left it on "departure due".
+    const { _aptTimezone, _aptCoords } = require('../lib/airports');
+    const { _demoTz } = require('../lib/demo-data');
+    const off = (tz, iso) => {
+        const d = new Date(iso);
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]));
+        return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - d.getTime();
+    };
+    const used = new Set(Object.values(segs).flat().flatMap(s => [s.departure_airport, s.arrival_airport]).filter(Boolean));
+    for (const a of used) {
+        assert.ok(_aptCoords[a], `${a}: no coordinates`);
+        for (const iso of ['2026-12-15T12:00:00Z', '2027-07-15T12:00:00Z']) {
+            assert.strictEqual(off(_aptTimezone[a], iso), off(_demoTz[a], iso), `${a}: app ${_aptTimezone[a]}, demo ${_demoTz[a]}`);
+        }
+    }
+});
