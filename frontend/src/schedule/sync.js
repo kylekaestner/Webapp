@@ -182,7 +182,8 @@
                 <li>In ${app}, open <b>Settings</b> → <b>Calendar Sync</b>.</li>
                 <li>Copy the calendar link it gives you.</li>
                 <li>Paste it above.</li>` };
-            return { title: 'How to get your link · on your iPhone', html: guide === 'apple' ? apple
+            // start: the unnumbered "If not:" line counts as a list item, so the steps begin at 0 + 1.
+            return { title: 'How to get your link · on your iPhone', start: guide === 'apple' ? 1 : 0, html: guide === 'apple' ? apple
                 : `<li class="list-none -ml-4">If ${app} gives you a calendar link (calendar sync or subscribe), copy it and paste it above. If not:</li>${apple}` };
         }
 
@@ -201,6 +202,7 @@
             document.getElementById('ics-sync-guide').classList.toggle('hidden', isUnited);
             document.getElementById('ics-sync-guide-title').textContent = guide.title;
             document.getElementById('ics-sync-guide-steps').innerHTML = guide.html;
+            document.getElementById('ics-sync-guide-steps').start = guide.start ?? 1;
             _icsSyncUnitedStatus();
             fetch(`${API_BASE}/pilots/${pilotKey}/ics-url${myToken ? `?token=${myToken}` : ''}`)
                 .then(r => r.ok ? r.json() : null)

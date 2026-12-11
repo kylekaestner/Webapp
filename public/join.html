@@ -223,7 +223,7 @@
                 </div>
 
                 <div id="sched-united-section" style="display:none">
-                    <ol style="font-size:12px;color:#a1a1aa;line-height:1.6;margin:0 0 12px;padding-left:18px;">
+                    <ol style="list-style:decimal;font-size:12px;color:#a1a1aa;line-height:1.6;margin:0 0 12px;padding-left:18px;">
                         <li>In CCS+, open Calendar.</li>
                         <li>Tap the ⋯ menu at the top right, then Calendar Sharing.</li>
                         <li>Set a Calendar Password (15 characters). It's only for calendar sharing, not your United login.</li>
@@ -246,7 +246,7 @@
 
                     <div id="ics-help-panel" style="display:none;margin-top:10px;background:#0d0d0f;border:1.5px solid #27272a;border-radius:10px;padding:12px 13px;">
                         <p id="ics-help-title" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#52525b;margin:0 0 8px;">How to get your link</p>
-                        <ol id="ics-help-steps" style="font-size:12px;color:#a1a1aa;line-height:1.6;margin:0;padding-left:18px;"></ol>
+                        <ol id="ics-help-steps" style="list-style:decimal;font-size:12px;color:#a1a1aa;line-height:1.6;margin:0;padding-left:18px;"></ol>
                     </div>
                 </div>
             </div>
@@ -389,13 +389,16 @@
             divider.style.display     = (method === 'both') ? 'flex' : 'none';
 
             document.getElementById('sched-file-label').textContent = info?.fileLabel || 'Schedule File';
-            document.getElementById('scheduleFile').accept          = info?.fileAccept || '.csv,.ics,.vcs';
-            document.getElementById('sched-file-hint').textContent  = info?.fileHint || '';
+            // Other / Not Listed takes any file: one we can't read yet is kept for admin to write a parser from.
+            document.getElementById('scheduleFile').accept          = type === 'other' ? '' : info?.fileAccept || '.csv,.ics,.vcs';
+            document.getElementById('sched-file-hint').textContent  = type === 'other'
+                ? "Any schedule export your airline gives you (calendar file, CSV, PDF…). If CrewSync can't read it yet, it goes to the admin so support can be added."
+                : info?.fileHint || '';
             const callout = document.getElementById('sched-file-callout');
             callout.innerHTML = info?.fileCallout || '';
             callout.style.display = info?.fileCallout ? 'block' : 'none';
 
-            document.getElementById('sched-ics-label').textContent = info?.icsLabel || 'ICS Calendar URL';
+            document.getElementById('sched-ics-label').textContent = info?.icsLabel || 'Calendar Link';
             document.getElementById('sched-ics-hint').textContent  = info?.icsHint
                 || 'RosterBuster, Google Calendar, and most airline apps support ICS export.';
 
@@ -415,6 +418,7 @@
                 <li>Paste it above.</li>`
                 : guide === 'apple' ? appleSteps
                 : `<li style="list-style:none;margin-left:-18px;margin-bottom:4px">If ${appName} gives you a calendar link (calendar sync or subscribe), copy it and paste it above. If not:</li>${appleSteps}`;
+            document.getElementById('ics-help-steps').start = guide === 'either' ? 0 : 1; // the unnumbered intro line counts as one
             document.getElementById('ics-help-panel').style.display = 'block'; // open on every company change: the steps are the help most pilots need
 
             document.getElementById('step2-subtitle').textContent =
@@ -532,7 +536,7 @@
                 // The account exists from here on, so a failed schedule step warns on the last
                 // screen instead of blocking it. A retry would create a second account.
                 const scheduleProblems = [];
-                let scheduleAdded = false;
+                let scheduleAdded = false, unreadFormat = false;
                 if (!skipSchedule) {
                     if (isNj) {
                         const saved = await saveNjRotation(data.pilotKey, data.token, njFamily, njLine).catch(() => null);
@@ -556,7 +560,10 @@
                         fd.append('token', data.token); // before the file: multer fills req.body in field order
                         fd.append('file', file);
                         const uploaded = await fetch(`/api/pilots/${data.pilotKey}/upload`, { method: 'POST', body: fd }).catch(() => null);
-                        if (!uploaded?.ok) scheduleProblems.push('your schedule file'); else scheduleAdded = true;
+                        const upBody = uploaded && !uploaded.ok ? await uploaded.json().catch(() => null) : null;
+                        // A format CrewSync can't read yet: the server kept the file for admin (routes/reports.js).
+                        if (upBody?.pending) unreadFormat = true;
+                        else if (!uploaded?.ok) scheduleProblems.push('your schedule file'); else scheduleAdded = true;
                     } else if (icsUrl) {
                         const synced = await fetch(`/api/pilots/${data.pilotKey}/sync-ics`, {
                             method: 'POST',
@@ -571,7 +578,11 @@
                     warn.textContent = `Your account is ready, but ${scheduleProblems.join(' and ')} didn't save. You can add it in the app.`;
                     warn.classList.remove('hidden');
                 }
-                if (!scheduleAdded) showAddLater(parserType, njFamily);
+                if (unreadFormat) {
+                    const warn = document.getElementById('schedule-warning');
+                    warn.textContent = "Your account is ready. CrewSync can't read your schedule's format yet, so your file was sent to the admin to add support.";
+                    warn.classList.remove('hidden');
+                } else if (!scheduleAdded) showAddLater(parserType, njFamily);
 
                 const link = `${location.origin}/app?u=${data.token}`;
                 document.getElementById('your-link').textContent = link;

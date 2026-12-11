@@ -480,7 +480,7 @@ let _blockUserEdited = false;
                     showToast(`⚠ ${result.warnings.length} unrecognized item${result.warnings.length > 1 ? 's' : ''} in this schedule — see Admin → Manage Users for details.`, 'info', 6000);
                 }
                 if (uploadPilot === currentPilot) loadPilot(currentPilot);
-            } else {
+            } else if (!result?.pending) {
                 showToast('Upload failed — check the browser console for details.', 'error');
             }
             input.value = '';

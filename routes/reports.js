@@ -29,6 +29,33 @@ function cleanContext(ctx) {
     return json;
 }
 
+const ATTACH_MAX = 5 * 1024 * 1024; // a schedule file is a few hundred KB at most; a PDF a few MB
+
+// A schedule CrewSync couldn't read (an airline or format with no parser yet): file a report for admin with
+// the file kept, so a new parser can be written from it and admin knows who didn't get in. source: 'upload'
+// (the pilot's file) or 'link' (what their calendar link returned; never the link itself, it's a login).
+// Not repeated: the same file twice is one report, and a link files at most once a week (auto-sync re-reads it).
+function fileUnreadSchedule(db, pilotKey, { source, filename, buffer, reason }) {
+    const crypto = require('crypto');
+    const sha1 = crypto.createHash('sha1').update(buffer).digest('hex');
+    const kept = buffer.length <= ATTACH_MAX;
+    const name = String(filename || (source === 'link' ? 'calendar-link.ics' : 'schedule')).replace(/[^\w.\- ]/g, '_').slice(0, 120);
+    const dupSql = source === 'link'
+        ? `SELECT 1 FROM reports WHERE pilot_key=? AND context LIKE '%"auto":"unread-link"%' AND created_at > datetime('now','-7 days')`
+        : `SELECT 1 FROM reports WHERE pilot_key=? AND context LIKE ?`;
+    const dupArgs = source === 'link' ? [pilotKey] : [pilotKey, `%"sha1":"${sha1}"%`];
+    db.get(`SELECT p.name, p.role, p.airline_code, p.parser_type, (${dupSql.replace('SELECT 1', 'SELECT COUNT(*)')}) AS dup
+            FROM pilots p WHERE p.pilot_key=?`, [...dupArgs, pilotKey], (err, p) => {
+        if (err || !p || p.dup) return;
+        const who = [p.role, p.airline_code].filter(Boolean).join(' · ') || 'unknown airline';
+        const message = `Schedule CrewSync couldn't read (${source === 'link' ? 'calendar link' : 'uploaded file'}) · ${who}\n`
+            + `${reason || 'No parser recognized it.'}${kept ? ' The file is attached.' : ` The file was ${Math.round(buffer.length / 1048576)} MB, too big to keep.`}`;
+        const context = JSON.stringify({ auto: source === 'link' ? 'unread-link' : 'unread-upload', parser: p.parser_type, size: buffer.length, sha1 });
+        db.run(`INSERT INTO reports (pilot_key, message, context, attachment_name, attachment) VALUES (?,?,?,?,?)`,
+            [pilotKey, message, context, kept ? name : null, kept ? buffer : null]);
+    });
+}
+
 function register(app, deps) {
     const { getDB, _resolvePilotToken, requireAdmin, logEvent } = deps;
 
@@ -55,10 +82,22 @@ function register(app, deps) {
 
     // Admin: every report, newest first.
     app.get('/api/admin/reports', requireAdmin, (req, res) => {
-        getDB().all(`SELECT r.*, p.name AS pilot_name, p.parser_type FROM reports r LEFT JOIN pilots p ON p.pilot_key=r.pilot_key
+        getDB().all(`SELECT r.id, r.pilot_key, r.message, r.context, r.created_at, r.attachment_name, length(r.attachment) AS attachment_size,
+                            p.name AS pilot_name, p.parser_type FROM reports r LEFT JOIN pilots p ON p.pilot_key=r.pilot_key
                      ORDER BY r.id DESC LIMIT 300`, [], (err, rows) => {
             if (err) return res.status(500).json({ error: err.message });
             res.json(rows.map(r => { let context = null; try { context = JSON.parse(r.context); } catch (_) {} return { ...r, context }; }));
+        });
+    });
+
+    // Admin: download a report's kept file (an unread schedule).
+    app.get('/api/admin/reports/:id/attachment', requireAdmin, (req, res) => {
+        getDB().get(`SELECT attachment_name, attachment FROM reports WHERE id=?`, [req.params.id], (err, row) => {
+            if (err) return res.status(500).json({ error: err.message });
+            if (!row?.attachment) return res.status(404).json({ error: 'No file' });
+            res.set('Content-Type', 'application/octet-stream');
+            res.set('Content-Disposition', `attachment; filename="${String(row.attachment_name || 'schedule').replace(/["\\]/g, '_')}"`);
+            res.send(row.attachment);
         });
     });
 
@@ -76,3 +115,4 @@ module.exports = register;
 module.exports.cleanContext = cleanContext;
 module.exports.cleanMessage = cleanMessage;
 module.exports.DAILY_LIMIT = DAILY_LIMIT;
+module.exports.fileUnreadSchedule = fileUnreadSchedule;

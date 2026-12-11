@@ -91,8 +91,10 @@
                 });
 
                 if (!response.ok) {
-                    let errMsg = `Upload failed: ${response.status}`;
-                    try { const j = await response.json(); errMsg = j.error || errMsg; } catch(_) {}
+                    let errMsg = `Upload failed: ${response.status}`, j = null;
+                    try { j = await response.json(); errMsg = j.error || errMsg; } catch(_) {}
+                    // A format CrewSync can't read yet: the file went to admin (routes/reports.js), not a failure to fix.
+                    if (j?.pending) { showToast(errMsg, 'info', 9000); return { pending: true }; }
                     throw new Error(errMsg);
                 }
 

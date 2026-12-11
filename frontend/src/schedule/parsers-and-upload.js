@@ -184,7 +184,7 @@
                     updateCrossingAlert(overlaps);
                     if (PUSH_ENABLED) broadcastCrossingNotifications(overlaps);
                 }).catch(() => {});
-            } else {
+            } else if (!result?.pending) {
                 showToast('Upload failed — check the browser console for details.', 'error');
             }
 

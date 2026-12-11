@@ -551,6 +551,7 @@
             document.getElementById('my-info-ics-help-body').classList.add('hidden');
             document.getElementById('my-info-ics-help-title').textContent = guide.title;
             document.getElementById('my-info-ics-help-steps').innerHTML = guide.html;
+            document.getElementById('my-info-ics-help-steps').start = guide.start ?? 1;
             _calLinkAirlineChanged('my-info');
         }
 

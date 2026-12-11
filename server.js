@@ -550,11 +550,16 @@ async function _handlePilotUpload(req, res, db, pilotKey) {
 
         try {
             const fileContent = req.file.buffer.toString('utf-8');
-            if (parserType === 'other') {
+            // 'pending' = an earlier file wasn't recognized either: try again, a new file may be a known format.
+            if (parserType === 'other' || parserType === 'pending') {
                 const detected = autoDetectParser(filename, fileContent);
-                if (!detected.parser) {
+                // Not a known format, or read as a calendar with no flights in it: keep the file for admin
+                // (a report with it attached) so a parser can be written, and tell the pilot that's what happened.
+                if (!detected.parser || !detected.events.length) {
                     db.run('UPDATE pilots SET parser_type = ? WHERE pilot_key = ?', ['pending', pilotKey]);
-                    return res.status(422).json({ error: 'Unrecognized schedule format. Your account was created — contact your admin to get your format supported.', pending: true });
+                    require('./routes/reports').fileUnreadSchedule(db, pilotKey, { source: 'upload', filename: req.file.originalname, buffer: req.file.buffer,
+                        reason: detected.parser ? `Read as ${detected.parser}, but no flights came out.` : 'No parser recognized it.' });
+                    return res.status(422).json({ error: "CrewSync can't read this schedule format yet. Your file was sent to the admin so support can be added. Your account is all set.", pending: true });
                 }
                 events = detected.events;
                 parserType = detected.parser;
@@ -779,6 +784,12 @@ async function syncPilotICS(pilotKey, urlOverride = null) {
             : (resolvedParser === 'ics_scx' || resolvedParser === 'ics_ecrew')
             ? parseECrewICS(icsText, resolvedCode, ECREW_IATA_ALIASES[resolvedCode] || [])
             : parseICS(icsText);
+    }
+    // A link from an airline with no parser of its own (Other) that gave no flights: keep what it returned
+    // for admin, at most once a week (routes/reports.js fileUnreadSchedule).
+    if (!events.length && ['other', 'pending', 'ics'].includes(resolvedParser)) {
+        require('./routes/reports').fileUnreadSchedule(db, pilotKey, { source: 'link', buffer: Buffer.from(icsText || '', 'utf8'),
+            reason: 'The calendar link worked, but no flights came out of it.' });
     }
     // Persist whatever this parse found unrecognized so it surfaces in the admin panel even
     // for an unattended auto-sync -- overwritten each run, not accumulated (see db.js).

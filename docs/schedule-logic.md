@@ -125,7 +125,7 @@ When a pilot arrives at their home city (distinct from their airline base): look
 | `parsers/vcs.js` | `parseVCS_skywest` | `vcs_skywest` |
 | `parsers/cc.js` | `parseCcScheduleText` (NetJets CC month, pasted or OCR'd) | `manual_netjets` |
 | `parsers/time.js` | `localTZToUTC`, `_tzFormatter`, `formatICSDatetime`, `_reservesToBaseTime` (also used by server.js) | |
-| `parsers/index.js` | `autoDetectParser` (parser_type `other`; a RosterBuster feed always goes to RosterBuster, since the generic ICS parser reads any "XXX - YYY" summary as a flight) and re-exports | |
+| `parsers/index.js` | `autoDetectParser` (parser_type `other`, or `pending` after a file it couldn't read, which is kept for admin: docs/backend-admin.md "Unread schedules"; a RosterBuster feed always goes to RosterBuster, since the generic ICS parser reads any "XXX - YYY" summary as a flight) and re-exports | |
 
 Schedaero (`parseSchedaeroData`, `importSchedaeroEvents`) is still in server.js. Every parser is pinned by `tests/parsers.test.js`: made-up sample files in `tests/fixtures/parsers/` (never real schedules, the repo is public) with their full output in `golden.json`. After an intended parser change run `UPDATE_GOLDEN=1 npm test` and read the golden.json diff before committing. For a bigger change, also compare a few live feeds before and after (download them on the droplet into a scratch folder, never into the repo).
 

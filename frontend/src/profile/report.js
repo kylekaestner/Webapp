@@ -77,9 +77,11 @@
                         <span class="text-white normal-case">${escapeHtml(r.pilot_name || r.pilot_key)}</span>
                         <span class="text-zinc-600 normal-case font-bold">${_adminAgo(at)}</span>
                         <span class="flex-1"></span>
+                        ${c.auto ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">Unread schedule</span>' : ''}
                         <button onclick="adminDeleteReport(${Number(r.id)})" class="text-[10px] font-black uppercase text-zinc-500 hover:text-red-400">Delete</button>
                     </div>
                     <div class="text-sm text-zinc-100 whitespace-pre-line">${escapeHtml(r.message)}</div>
+                    ${r.attachment_size ? `<a href="${API_BASE}/admin/reports/${Number(r.id)}/attachment?token=${encodeURIComponent(myToken)}" download class="inline-block text-[11px] font-black text-blue-400 hover:text-blue-300">⬇ ${escapeHtml(r.attachment_name || 'file')} · ${Math.max(1, Math.round(r.attachment_size / 1024))} KB</a>` : ''}
                     ${details ? `<details class="text-[10px] text-zinc-400"><summary class="cursor-pointer text-zinc-500 font-bold">Details</summary><div class="mt-1.5 space-y-0.5 break-words">${details}</div></details>` : ''}
                 </div>`;
             }).join('') : '<div class="text-xs text-zinc-600 py-6 text-center">No reports yet</div>');
