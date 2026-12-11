@@ -212,6 +212,8 @@
                     <label class="field-label" id="sched-file-label">Schedule File</label>
                     <input class="field-input" type="file" id="scheduleFile" accept=".csv,.ics,.vcs">
                     <p class="text-[11px] text-zinc-600 mt-1.5 leading-relaxed" id="sched-file-hint"></p>
+                    <!-- A must-know about the file (Republic: CSV Long format), under the picker -->
+                    <div id="sched-file-callout" style="display:none;margin-top:10px;background:rgba(245,158,11,.08);border:1.5px solid rgba(245,158,11,.3);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;color:#fcd34d;"></div>
                 </div>
 
                 <div class="flex items-center gap-3" id="sched-or-divider">
@@ -243,7 +245,7 @@
                     <p class="text-[11px] text-zinc-600 mt-1.5 leading-relaxed" id="sched-ics-hint">RosterBuster, Google Calendar, and most airline apps support ICS export.</p>
 
                     <div id="ics-help-panel" style="display:none;margin-top:10px;background:#0d0d0f;border:1.5px solid #27272a;border-radius:10px;padding:12px 13px;">
-                        <p style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#52525b;margin:0 0 8px;">How to get your ICS link</p>
+                        <p id="ics-help-title" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#52525b;margin:0 0 8px;">How to get your link</p>
                         <ol id="ics-help-steps" style="font-size:12px;color:#a1a1aa;line-height:1.6;margin:0;padding-left:18px;"></ol>
                     </div>
                 </div>
@@ -267,6 +269,17 @@
             <p class="text-zinc-500 text-sm mb-7">Your personal link is below. Add it to your Home Screen — it signs you in every time.</p>
 
             <p id="schedule-warning" class="hidden text-xs leading-relaxed rounded-xl p-3 mb-4" style="color:#fcd34d;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);"></p>
+
+            <!-- Skipped (or failed) the schedule step: where to add it later, on a phone and a computer (showAddLater) -->
+            <div id="add-later" class="hidden rounded-2xl p-4 mb-4" style="background:#111113;border:1.5px solid #27272a;">
+                <p class="field-label">Next: add your schedule</p>
+                <p class="text-xs leading-relaxed mb-3" style="color:#a1a1aa;" id="add-later-what"></p>
+                <div class="space-y-2 text-xs leading-relaxed" style="color:#a1a1aa;">
+                    <p><span class="font-bold text-white">On your phone:</span> <span id="add-later-phone"></span></p>
+                    <p><span class="font-bold text-white">On a computer:</span> <span id="add-later-desktop"></span></p>
+                </div>
+                <p class="text-[11px] leading-relaxed mt-3" style="color:#52525b;" id="add-later-note"></p>
+            </div>
 
             <div class="rounded-2xl p-4 mb-4 space-y-3" style="background:#111113;border:1.5px solid #27272a;">
                 <label class="field-label">Your Personal Link</label>
@@ -293,25 +306,30 @@
         const COMPANIES = {
             'csv_republic':     { airline: 'Republic Airways',     code: 'RPA', method: 'file',
                                    fileLabel: 'Schedule File', fileAccept: '.csv',
-                                   fileHint: 'CSV Long format export from your scheduling system.' },
-            'ics_rosterbuster': { airline: 'GoJet Airlines',       code: 'GJS', method: 'ics', appName: 'RosterBuster',
-                                   icsLabel: 'RosterBuster ICS URL',
-                                   icsHint: 'From RosterBuster: Settings → Calendar Sync → copy the subscription link.' },
-            'ics_delta_micrew': { airline: 'Delta Air Lines',      code: 'DAL', method: 'ics', appName: 'MiCrew',
-                                   icsLabel: 'MiCrew ICS URL',
-                                   icsHint: 'The published calendar subscription link from MiCrew.' },
-            'ics_american':     { airline: 'American Airlines',    code: 'AAL', method: 'ics', appName: 'MobileCCI',
-                                   icsLabel: 'MobileCCI ICS URL',
-                                   icsHint: 'The published calendar subscription link from MobileCCI.' },
-            'ics_southwest':    { airline: 'Southwest Airlines',   code: 'SWA', method: 'ics', appName: 'CrewHub',
-                                   icsLabel: 'CrewHub ICS URL',
-                                   icsHint: 'The published calendar subscription link from CrewHub.' },
-            'ics_ecrew':        { airline: 'Atlas Air',            code: 'GTI', method: 'ics', appName: 'eCrew',
-                                   icsLabel: 'eCrew ICS URL',
-                                   icsHint: 'The calendar subscription link from eCrew.' },
-            'ics_scx':          { airline: 'Sun Country Airlines', code: 'SCX', method: 'ics', appName: 'eCrew',
-                                   icsLabel: 'eCrew ICS URL',
-                                   icsHint: 'The calendar subscription link from eCrew.' },
+                                   fileHint: '',
+                                   fileCallout: '<b>Export your schedule as CSV, Long format.</b> Other formats leave out the columns CrewSync reads (leg times, tails, deadheads), so your trips won\'t show correctly.' },
+            // Link straight from RosterBuster (a private rb-calendars .ics address), no Apple Calendar step.
+            'ics_rosterbuster': { airline: 'GoJet Airlines',       code: 'GJS', method: 'ics', appName: 'RosterBuster', guide: 'direct',
+                                   icsLabel: 'RosterBuster Calendar Link',
+                                   icsHint: 'The calendar link from RosterBuster\'s Calendar Sync.' },
+            // MiCrew exports to Apple Calendar; the link is that calendar's Public Calendar share link.
+            'ics_delta_micrew': { airline: 'Delta Air Lines',      code: 'DAL', method: 'ics', appName: 'MiCrew', guide: 'apple',
+                                   icsLabel: 'Calendar Share Link',
+                                   icsHint: 'The Public Calendar link of the Apple calendar your MiCrew schedule goes to.' },
+            // American and Southwest: not confirmed with a pilot yet, so both ways are shown.
+            'ics_american':     { airline: 'American Airlines',    code: 'AAL', method: 'ics', appName: 'MobileCCI', guide: 'either',
+                                   icsLabel: 'Calendar Link',
+                                   icsHint: 'A calendar link from MobileCCI, or the Public Calendar link of the Apple calendar it syncs to.' },
+            'ics_southwest':    { airline: 'Southwest Airlines',   code: 'SWA', method: 'ics', appName: 'CrewHub', guide: 'either',
+                                   icsLabel: 'Calendar Link',
+                                   icsHint: 'A calendar link from CrewHub, or the Public Calendar link of the Apple calendar it syncs to.' },
+            // eCrew, like MiCrew, goes through Apple Calendar.
+            'ics_ecrew':        { airline: 'Atlas Air',            code: 'GTI', method: 'ics', appName: 'eCrew', guide: 'apple',
+                                   icsLabel: 'Calendar Share Link',
+                                   icsHint: 'The Public Calendar link of the Apple calendar your eCrew schedule goes to.' },
+            'ics_scx':          { airline: 'Sun Country Airlines', code: 'SCX', method: 'ics', appName: 'eCrew', guide: 'apple',
+                                   icsLabel: 'Calendar Share Link',
+                                   icsHint: 'The Public Calendar link of the Apple calendar your eCrew schedule goes to.' },
             // United: CCS+ calendar sharing has one fixed address behind a login (United ID + calendar password).
             'ics_united':       { airline: 'United Airlines',      code: 'UAL', method: 'united' },
             'vcs_skywest':      { airline: 'SkyWest Airlines',     code: 'SKW', method: 'file',
@@ -373,25 +391,37 @@
             document.getElementById('sched-file-label').textContent = info?.fileLabel || 'Schedule File';
             document.getElementById('scheduleFile').accept          = info?.fileAccept || '.csv,.ics,.vcs';
             document.getElementById('sched-file-hint').textContent  = info?.fileHint || '';
+            const callout = document.getElementById('sched-file-callout');
+            callout.innerHTML = info?.fileCallout || '';
+            callout.style.display = info?.fileCallout ? 'block' : 'none';
 
             document.getElementById('sched-ics-label').textContent = info?.icsLabel || 'ICS Calendar URL';
             document.getElementById('sched-ics-hint').textContent  = info?.icsHint
                 || 'RosterBuster, Google Calendar, and most airline apps support ICS export.';
 
+            // Two ways to a link: straight from the crew app (RosterBuster), or through Apple Calendar, which works
+            // for any app that can send a schedule to the iPhone's Calendar (MiCrew, eCrew). Unconfirmed apps get both.
             const appName = info?.appName || 'your crew scheduling app';
-            document.getElementById('ics-help-steps').innerHTML = `
-                <li>In ${appName}, look for an option to export, sync, or add your schedule to a calendar app — this creates (or updates) a calendar in your phone's Calendar app.</li>
-                <li>Open the <b>Calendar</b> app → tap <b>Calendars</b> at the bottom → find that calendar in the list → tap the <b>ⓘ</b> next to it.</li>
-                <li>Turn on <b>Public Calendar</b> (iCloud calendars only) — this generates a shareable link.</li>
-                <li>Tap <b>Share Link</b>, copy it, and paste it above.</li>
-            `;
-            document.getElementById('ics-help-panel').style.display = 'none'; // collapse on every company change
+            const appleSteps = `
+                <li>In ${appName}, send your schedule to your iPhone's <b>Calendar</b> app (look for export, sync or add to calendar).</li>
+                <li>Open the <b>Calendar</b> app → tap <b>Calendars</b> at the bottom → find that calendar → tap the <b>ⓘ</b> next to it.</li>
+                <li>Turn on <b>Public Calendar</b>. Don't see it? The calendar is under <b>On My iPhone</b>, and only <b>iCloud</b> calendars can be made public: send the schedule to an iCloud calendar instead.</li>
+                <li>Tap <b>Share Link</b>, copy it, and paste it above.</li>`;
+            const guide = info?.guide || 'either';
+            document.getElementById('ics-help-title').textContent = guide === 'direct' ? 'How to get your link' : 'How to get your link · on your iPhone';
+            document.getElementById('ics-help-steps').innerHTML = guide === 'direct' ? `
+                <li>In ${appName}, open <b>Settings</b> → <b>Calendar Sync</b>.</li>
+                <li>Copy the calendar link it gives you.</li>
+                <li>Paste it above.</li>`
+                : guide === 'apple' ? appleSteps
+                : `<li style="list-style:none;margin-left:-18px;margin-bottom:4px">If ${appName} gives you a calendar link (calendar sync or subscribe), copy it and paste it above. If not:</li>${appleSteps}`;
+            document.getElementById('ics-help-panel').style.display = 'block'; // open on every company change: the steps are the help most pilots need
 
             document.getElementById('step2-subtitle').textContent =
                 method === 'netjets' ? 'Pick your schedule and line so your tour days show up. You can skip this and do it later in My Info.'
                 : method === 'file' ? 'Upload your schedule file below. You can skip this and do it later.'
-                : method === 'ics'  ? 'Paste your ICS calendar link below. You can skip this and do it later.'
-                : 'Upload a schedule file or paste an ICS link. You can skip this and do it later.';
+                : method === 'ics'  ? 'Paste your calendar link below. You can skip this and do it later.'
+                : 'Upload a schedule file or paste a calendar link. You can skip this and do it later.';
             if (method === 'netjets') onNjFamilyChange();
         }
 
@@ -497,10 +527,11 @@
                 // The account exists from here on, so a failed schedule step warns on the last
                 // screen instead of blocking it. A retry would create a second account.
                 const scheduleProblems = [];
+                let scheduleAdded = false;
                 if (!skipSchedule) {
                     if (isNj) {
                         const saved = await saveNjRotation(data.pilotKey, data.token, njFamily, njLine).catch(() => null);
-                        if (!saved?.ok) scheduleProblems.push('your duty rotation');
+                        if (!saved?.ok) scheduleProblems.push('your duty rotation'); else if (njFamily !== 'CC') scheduleAdded = true;
                     }
                     // A file or link left over from a company choice the pilot changed doesn't count.
                     const file = (!isNj || njFamily === 'CC') ? document.getElementById('scheduleFile').files[0] : null;
@@ -520,14 +551,14 @@
                         fd.append('token', data.token); // before the file: multer fills req.body in field order
                         fd.append('file', file);
                         const uploaded = await fetch(`/api/pilots/${data.pilotKey}/upload`, { method: 'POST', body: fd }).catch(() => null);
-                        if (!uploaded?.ok) scheduleProblems.push('your schedule file');
+                        if (!uploaded?.ok) scheduleProblems.push('your schedule file'); else scheduleAdded = true;
                     } else if (icsUrl) {
                         const synced = await fetch(`/api/pilots/${data.pilotKey}/sync-ics`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ url: icsUrl, token: data.token })
                         }).catch(() => null);
-                        if (!synced?.ok) scheduleProblems.push('your calendar link');
+                        if (!synced?.ok) scheduleProblems.push('your calendar link'); else scheduleAdded = true;
                     }
                 }
                 if (scheduleProblems.length) {
@@ -535,6 +566,7 @@
                     warn.textContent = `Your account is ready, but ${scheduleProblems.join(' and ')} didn't save. You can add it in the app.`;
                     warn.classList.remove('hidden');
                 }
+                if (!scheduleAdded) showAddLater(parserType, njFamily);
 
                 const link = `${location.origin}/app?u=${data.token}`;
                 document.getElementById('your-link').textContent = link;
@@ -549,6 +581,36 @@
             }
         }
 
+
+        // Where to add the schedule later, by how this airline's schedule arrives. The app's Sync box carries the
+        // same link steps, and a banner in the app reminds them until something is there (app-shell.js).
+        function showAddLater(parserType, njFamily) {
+            const method = COMPANIES[parserType]?.method || 'both';
+            const b = t => `<b class="text-white">${t}</b>`;
+            let what, phone, desktop, note = '';
+            if (method === 'netjets' && njFamily !== 'CC') {
+                what = 'Pick your schedule and line so your tour days show up.';
+                phone = `tap your initials at the top → ${b('My Info')}: tap ${b('Edit')} → pick your schedule and line → ${b('Save')}.`;
+                desktop = `click your name at the top of the left sidebar → ${b('My Info')}: click ${b('Edit')} → pick your schedule and line → ${b('Save')}.`;
+            } else if (method === 'ics' || method === 'united') {
+                what = method === 'united' ? 'Add your CCS+ calendar ID and password so your trips show up and stay up to date.'
+                    : 'Paste your calendar link so your trips show up and stay up to date.';
+                phone = `tap ${b('Sync')} in the bar at the bottom.`;
+                desktop = `click ${b('⟳ Sync Schedule')} in the left sidebar.`;
+                note = method === 'united' ? '' : 'The Sync box shows how to get the link from your airline\'s app.';
+            } else {
+                what = method === 'netjets' ? 'Upload your CC schedule file so your days show up.' : 'Upload your schedule file so your trips show up.';
+                phone = `tap ${b('Upload')} in the bar at the bottom.`;
+                desktop = `click ${b('↑ Upload Schedule')} in the left sidebar.`;
+                if (parserType === 'csv_republic') note = 'Export it as CSV, Long format.';
+            }
+            document.getElementById('add-later-what').textContent = what;
+            document.getElementById('add-later-phone').innerHTML = phone;
+            document.getElementById('add-later-desktop').innerHTML = desktop;
+            const noteEl = document.getElementById('add-later-note');
+            noteEl.textContent = note + (note ? ' ' : '') + 'The app also reminds you until it\'s set up.';
+            document.getElementById('add-later').classList.remove('hidden');
+        }
 
         async function copyLink() {
             const link = document.getElementById('your-link').textContent;

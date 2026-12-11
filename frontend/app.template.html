@@ -238,8 +238,8 @@
 
         <!-- Empty schedule prompt (shown for newly joined pilot with no data yet) -->
         <div id="empty-schedule-banner" class="hidden shrink-0 px-4 py-3 flex items-center justify-between gap-3" style="background:rgba(99,102,241,0.08);border-bottom:1px solid rgba(99,102,241,0.2);">
-            <span class="text-xs text-indigo-300 font-black uppercase tracking-wide">No schedule yet — add your first flight or upload your schedule</span>
-            <button onclick="openUploadSheet()" class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wide transition-colors">Upload</button>
+            <span id="empty-schedule-msg" class="text-xs text-indigo-300 font-black uppercase tracking-wide">No schedule yet — upload your schedule</span>
+            <button id="empty-schedule-btn" onclick="openAddSchedule()" class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wide transition-colors">Upload</button>
         </div>
 
         <!-- Mobile pilot selector bar -->
@@ -1124,10 +1124,15 @@
                     <button onclick="openUnitedCalModal('ics-sync')" class="shrink-0 px-3 py-1.5 border border-zinc-700 hover:border-teal-500 text-zinc-300 hover:text-teal-400 rounded-lg text-[10px] font-black uppercase tracking-wide transition">Change</button>
                 </div>
                 <div id="ics-sync-url-box" class="space-y-2">
-                    <label class="text-[10px] font-black text-zinc-500 uppercase block">ICS Calendar URL</label>
+                    <label class="text-[10px] font-black text-zinc-500 uppercase block">Calendar Link</label>
                     <input id="ics-sync-url" type="url" placeholder="https://…/calendar.ics"
                         class="w-full p-2.5 rounded-lg border border-zinc-700 bg-zinc-800 text-xs font-mono text-zinc-200 focus:outline-none focus:border-teal-500 placeholder-zinc-600">
-                    <p class="text-[10px] text-zinc-600">Paste the private subscription link from your airline's scheduling app.</p>
+                    <p class="text-[10px] text-zinc-600">Paste the private calendar link for your schedule.</p>
+                    <!-- How to get the link, per airline (_linkGuideHtml in schedule/sync.js, same steps as the join page) -->
+                    <details id="ics-sync-guide" class="rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-[11px] text-zinc-400" open>
+                        <summary id="ics-sync-guide-title" class="cursor-pointer text-[10px] font-black uppercase tracking-widest text-zinc-500">How to get your link</summary>
+                        <ol id="ics-sync-guide-steps" class="mt-2 space-y-1.5 list-decimal pl-4 leading-relaxed"></ol>
+                    </details>
                 </div>
                 <p id="ics-sync-error" class="hidden text-xs text-red-400 font-bold"></p>
                 <div class="flex gap-3">

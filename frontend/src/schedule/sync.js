@@ -164,6 +164,28 @@
         }
 
         // ── Generic ICS Sync (any ICS-based pilot) ────────────────────────
+        // How a pilot gets their calendar link, per airline. Same paths as the join page (public/join.html
+        // COMPANIES guide): straight from the crew app (RosterBuster), through Apple Calendar (MiCrew, eCrew),
+        // or both while unconfirmed (MobileCCI, CrewHub). docs/schedule-logic.md "How a pilot gets their calendar link".
+        const _LINK_GUIDES = {
+            ics_rosterbuster: ['RosterBuster', 'direct'], ics_delta_micrew: ['MiCrew', 'apple'], ics_ecrew: ['eCrew', 'apple'],
+            ics_scx: ['eCrew', 'apple'], ics_american: ['MobileCCI', 'either'], ics_southwest: ['CrewHub', 'either'],
+        };
+        function _linkGuideHtml(parser) {
+            const [app, guide] = _LINK_GUIDES[parser] || ['your crew scheduling app', 'either'];
+            const apple = `
+                <li>In ${app}, send your schedule to your iPhone's <b>Calendar</b> app (look for export, sync or add to calendar).</li>
+                <li>Open the <b>Calendar</b> app → tap <b>Calendars</b> at the bottom → find that calendar → tap the <b>ⓘ</b> next to it.</li>
+                <li>Turn on <b>Public Calendar</b>. Don't see it? The calendar is under <b>On My iPhone</b>, and only <b>iCloud</b> calendars can be made public: send the schedule to an iCloud calendar instead.</li>
+                <li>Tap <b>Share Link</b>, copy it, and paste it above.</li>`;
+            if (guide === 'direct') return { title: 'How to get your link', html: `
+                <li>In ${app}, open <b>Settings</b> → <b>Calendar Sync</b>.</li>
+                <li>Copy the calendar link it gives you.</li>
+                <li>Paste it above.</li>` };
+            return { title: 'How to get your link · on your iPhone', html: guide === 'apple' ? apple
+                : `<li class="list-none -ml-4">If ${app} gives you a calendar link (calendar sync or subscribe), copy it and paste it above. If not:</li>${apple}` };
+        }
+
         function openGenericICSSync(pilotKey) {
             const modal = document.getElementById('ics-sync-modal');
             modal._pilotKey = pilotKey;
@@ -175,6 +197,10 @@
             const isUnited = pilotsCache[pilotKey]?.parser_type === 'ics_united';
             document.getElementById('ics-sync-url-box').classList.toggle('hidden', isUnited);
             document.getElementById('ics-sync-united').classList.toggle('hidden', !isUnited);
+            const guide = _linkGuideHtml(pilotsCache[pilotKey]?.parser_type);
+            document.getElementById('ics-sync-guide').classList.toggle('hidden', isUnited);
+            document.getElementById('ics-sync-guide-title').textContent = guide.title;
+            document.getElementById('ics-sync-guide-steps').innerHTML = guide.html;
             _icsSyncUnitedStatus();
             fetch(`${API_BASE}/pilots/${pilotKey}/ics-url${myToken ? `?token=${myToken}` : ''}`)
                 .then(r => r.ok ? r.json() : null)

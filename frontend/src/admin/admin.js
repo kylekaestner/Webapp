@@ -455,18 +455,18 @@ async function openAdminPanel(tab = 'users') {
         // as the catch-all, per usual convention.
         const AIRLINE_OPTIONS = [
             { icao: 'AAL',   dbCode: 'AAL', parser: 'ics_american', needsIcs: true,
-              icsLabel: 'MobileCCI ICS URL', icsHint: 'The published calendar subscription link from MobileCCI.' },
+              icsLabel: 'Calendar Link', icsHint: 'A calendar link from MobileCCI, or the Public Calendar link of the Apple calendar it syncs to.' },
             { icao: 'GTI',   dbCode: 'GTI', parser: 'ics_ecrew',   needsIcs: true,
-              icsLabel: 'eCrew ICS URL', icsHint: 'The calendar subscription link from eCrew.' },
+              icsLabel: 'Calendar Share Link', icsHint: 'The Public Calendar link of the Apple calendar your eCrew schedule goes to (Calendar app → Calendars → ⓘ → Public Calendar → Share Link).' },
             { icao: 'DAL',   dbCode: 'DAL', parser: 'ics_delta_micrew', needsIcs: true,
-              icsLabel: 'MiCrew ICS URL', icsHint: 'The published calendar subscription link from MiCrew.' },
+              icsLabel: 'Calendar Share Link', icsHint: 'The Public Calendar link of the Apple calendar your MiCrew schedule goes to (Calendar app → Calendars → ⓘ → Public Calendar → Share Link).' },
             { icao: 'GJS',   dbCode: 'GJS', parser: 'ics_rosterbuster', needsIcs: true,
-              icsLabel: 'RosterBuster ICS URL',
-              icsHint: 'From RosterBuster: Settings → Calendar Sync → copy the subscription link.' },
+              icsLabel: 'RosterBuster Calendar Link',
+              icsHint: 'The calendar link from RosterBuster: Settings → Calendar Sync → copy the link.' },
             { icao: 'RPA',   dbCode: 'RPA', parser: 'csv_republic', needsIcs: false },
             { icao: 'SKW',   dbCode: 'SKW', parser: 'vcs_skywest', needsIcs: false },
             { icao: 'SWA',   dbCode: 'SWA', parser: 'ics_southwest', needsIcs: true,
-              icsLabel: 'CrewHub ICS URL', icsHint: 'The published calendar subscription link from CrewHub.' },
+              icsLabel: 'Calendar Link', icsHint: 'A calendar link from CrewHub, or the Public Calendar link of the Apple calendar it syncs to.' },
             // Kyle's private corporate operator -- not a public airline, so there's no ICS URL
             // field for it (sync happens via the separate Schedaero modal/quick-sync buttons,
             // gated elsewhere purely on parser_type === 'schedaero'). This option exists so his
@@ -476,7 +476,7 @@ async function openAdminPanel(tab = 'users') {
             // if anyone ever saved his profile without it.
             { icao: 'SJJ',   dbCode: 'SJJ', parser: 'schedaero', needsIcs: false },
             { icao: 'SCX',   dbCode: 'SCX', parser: 'ics_scx',     needsIcs: true,
-              icsLabel: 'eCrew ICS URL', icsHint: 'The calendar subscription link from eCrew.' },
+              icsLabel: 'Calendar Share Link', icsHint: 'The Public Calendar link of the Apple calendar your eCrew schedule goes to (Calendar app → Calendars → ⓘ → Public Calendar → Share Link).' },
             // NetJets has no schedule feed, so no upload or sync (needsIcs: false; see
             // updateUploadSyncButtons(), isSyncPilot only matches 'schedaero'/'ics*'). Legs come from
             // the saved tail, tour days from the rotation. Public on /join, labelled Beta.

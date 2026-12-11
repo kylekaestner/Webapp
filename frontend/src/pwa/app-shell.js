@@ -154,13 +154,30 @@
             el.classList.remove('hidden');
         }
 
+        // The right place to add a schedule, on a phone or a computer: calendar link → the Sync box (it carries
+        // the steps for getting the link), NetJets → My Info, a file → the upload sheet (phone) or the file
+        // picker (computer; the sheet is phone-only).
+        function openAddSchedule() {
+            if (_isDemo || myViewer || !myPilot) return;
+            const parser = pilotsCache[myPilot]?.parser_type || '';
+            if (parser === 'schedaero') return quickSyncSchedaero();
+            if (parser.startsWith('ics')) return openGenericICSSync(myPilot);
+            if (parser === 'manual_netjets' && !pilotsCache[myPilot]?.cc_variant) return openEditMyInfoModal();
+            if (window.matchMedia('(min-width: 768px)').matches) {
+                const sel = document.getElementById('upload-pilot-select');
+                if (sel) sel.value = myPilot;
+                return triggerUpload('upload-pilot-select', 'file-input');
+            }
+            openUploadSheet();
+        }
+
         function dismissUploadReminder() {
             document.getElementById('upload-reminder')?.classList.add('hidden');
         }
 
         function uploadReminderUpload() {
             dismissUploadReminder();
-            openMobileUpload();
+            openAddSchedule();
         }
 
         // ── Splash screen ───────────────────────────────────────────────

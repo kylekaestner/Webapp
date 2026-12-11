@@ -373,11 +373,23 @@
                 const emptyBanner = document.getElementById('empty-schedule-banner');
                 if (emptyBanner) {
                     const isOwn = myPilot && myPilot === pilot && !isDemo;
-                    // NetJets has no feed to upload at all -- a zero-segment schedule is the
-                    // normal starting state until legs are auto-created or manually added, not a
-                    // "newly joined, go upload something" situation this banner is meant for.
-                    const isNetjets = pilotsCache[pilot]?.parser_type === 'manual_netjets';
-                    emptyBanner.classList.toggle('hidden', !(isOwn && segmentData.length === 0 && !isNetjets));
+                    // Says what this pilot's setup is and opens the right place on a phone or a computer
+                    // (openAddSchedule). NetJets: no legs is normal; it shows only while there's no line
+                    // (rotation) or CC schedule yet, i.e. they skipped that step at signup.
+                    const pd = pilotsCache[pilot] || {};
+                    const parser = pd.parser_type || '';
+                    const isNetjets = parser === 'manual_netjets';
+                    const njEmpty = isNetjets && !(pd.rotation_history || []).length && !(pd.cc_schedule_days || []).length;
+                    const show = isOwn && (isNetjets ? njEmpty : segmentData.length === 0);
+                    emptyBanner.classList.toggle('hidden', !show);
+                    if (show) {
+                        const [msg, btn] = isNetjets && !pd.cc_variant ? ['No schedule yet — pick your line in My Info', 'My Info']
+                            : parser.startsWith('ics') ? ['No schedule yet — add your calendar link', 'Add Link']
+                            : parser === 'schedaero' ? ['No schedule yet — sync Schedaero', 'Sync']
+                            : ['No schedule yet — upload your schedule', 'Upload'];
+                        document.getElementById('empty-schedule-msg').textContent = msg;
+                        document.getElementById('empty-schedule-btn').textContent = btn;
+                    }
                 }
                 checkScheduleUploadReminder(pilot);
                 dismissSplash();

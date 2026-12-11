@@ -256,7 +256,7 @@ body (flex row, 100dvh)
   #sidebar (hidden md:flex, 256px)        ← desktop nav + pilot list + upload section
   div.flex-1 (main content column)
     header (desktop or mobile)
-    #empty-schedule-banner                 ← shown when pilot has no data
+    #empty-schedule-banner                 ← own empty schedule; button → openAddSchedule() (docs/schedule-logic.md "Skipping the schedule step")
     #mobile-pilot-bar                      ← horizontal scroll pill nav (mobile only)
     #mobile-next-trip                      ← next flight strip (signed-in pilots)
     main.flex-1

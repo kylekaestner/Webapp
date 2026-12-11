@@ -181,6 +181,24 @@ Because a single leg can cross zones, the parser converts each endpoint to real 
 
 **Format** (one real feed, a new-hire in training, 2026-12-07): only absence events, one `VEVENT` per code over a date range, `DTSTART;TZID=<base tz>:...T000100` to `DTEND;TZID=...:...T235959` (inclusive), `LOCATION` = base, `SUMMARY` = code, `DESCRIPTION` = "CODE - text", `UID` = `<employee id>-<start>-<end>-...-CalendarAbsences::<n>-<text>`. Codes: `TRP` ("TRN PAID") → one `training` segment per day; `NHBT` (new-hire days between training) and `RTLV` (return from leave) → skipped, days default to off. **Not seen yet, so not built: trips.** Any event that isn't a `CalendarAbsences` one, and any unknown absence code, is skipped with a parser warning (admin panel), so the first real trip shows up there; build trip parsing from that event, don't guess. The UID carries the employee ID: never commit a real feed (the fixture uses `U000000`).
 
+### How a pilot gets their calendar link (join page and My Info)
+
+Two ways, set per airline by `guide` in `COMPANIES` (public/join.html). The steps show open on the schedule step, and the "?" hides them.
+- **Direct from the crew app** (`guide: 'direct'`): GoJet / RosterBuster. RosterBuster hands out its own private `rb-calendars…/ical/private/…ics` link (Settings → Calendar Sync), with no Apple Calendar step.
+- **Through Apple Calendar** (`guide: 'apple'`): Delta / MiCrew and Atlas, Sun Country / eCrew. The crew app sends the schedule to the iPhone's Calendar app. The pilot then makes that calendar public (Calendars → ⓘ → Public Calendar → Share Link), and the link is a `webcal://pNN-caldav.icloud.com/published/…` address. Only iCloud calendars can be public. One under "On My iPhone" has no Public Calendar switch, and the steps say so.
+- **Not confirmed yet** (`guide: 'either'`): American / MobileCCI and Southwest / CrewHub. Both ways are shown until a pilot on that airline confirms which one works. The sample files hint MobileCCI gives a link directly, while the Southwest one came from Apple Calendar.
+- United has its own CCS+ section (ID plus calendar password). Republic uploads a CSV, and a callout (`fileCallout`) says it must be the Long format.
+
+The admin Edit User and My Info airline list (`AIRLINE_OPTIONS`, admin.js) carries matching labels and hints.
+The app's Sync box (`#ics-sync-modal`) shows the same steps per airline (`_linkGuideHtml`, schedule/sync.js). Keep it in step with join.html when a path changes.
+
+### Skipping the schedule step at signup
+
+Skipping is allowed. When nothing got added (skipped, left blank or failed), the join page's last screen shows "Next: add your schedule" (`showAddLater`): where to do it on a phone (bottom bar **Sync** / **Upload**, or initials → My Info) and on a computer (sidebar **⟳ Sync Schedule** / **↑ Upload Schedule**, or name → My Info). In the app, the pilot's own empty schedule shows `#empty-schedule-banner`, worded per setup, and its button calls `openAddSchedule()` (app-shell.js):
+- Link pilots get the Sync box, which carries the steps.
+- NetJets pilots get My Info. The banner shows only while there's no line and no CC schedule, since no legs is normal for NetJets.
+- File pilots get the upload sheet on a phone and the file picker on a computer, because the sheet is phone-only (`md:hidden`).
+
 ### Changing airline
 
 A pilot changes airline in My Info (or admin in Edit User); past flights stay, since a sync only removes future events missing from the new feed. When the airline changes, the calendar-link field empties (and comes back if the original airline is picked again), and `PUT /api/pilots/:key` deletes the stored `<key>_ics_url` and the old parser's warnings whenever `parser_type` changes, so the auto-sync never fetches the old airline's link through the new parser. The form then saves the new link. Role/description is cosmetic and only admin can edit it.
